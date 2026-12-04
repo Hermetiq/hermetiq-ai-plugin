@@ -1,7 +1,7 @@
 {
   "name": "hermetiq",
-  "version": "1.5.7",
-  "description": "Bazel build optimization skill powered by Hermetiq analytics",
+  "version": "1.6.0",
+  "description": "Investigate Bazel builds, cache misses, failures, and remote execution with Hermetiq telemetry.",
   "author": {
     "name": "Hermetiq",
     "url": "https://hermetiq.com"
@@ -9,12 +9,21 @@
   "homepage": "https://hermetiq.com/docs",
   "repository": "https://github.com/Hermetiq/hermetiq-ai-plugin",
   "license": "Apache-2.0",
-  "keywords": ["bazel", "buildbarn", "remote-execution", "remote-cache", "build-optimization", "build-intelligence", "build-infrastructure"],
+  "keywords": [
+    "bazel",
+    "buildbarn",
+    "remote-execution",
+    "remote-cache",
+    "build-optimization",
+    "build-intelligence",
+    "build-infrastructure"
+  ],
   "skills": "./skills",
   "mcpServers": {
     "hermetiq": {
       "type": "http",
       "url": "https://mcp.cloud-usc1.hermetiq.io"
     }
-  }
+  },
+  "displayName": "Hermetiq"
 }
