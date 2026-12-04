@@ -86,6 +86,14 @@ Registration through Stytch; signing in to
 If authentication fails, open `/mcp`, select the Hermetiq server, and follow the
 sign-in prompts.
 
+### Claude Directory submission
+
+The Cloud analytics bundle for the Claude Directory is in
+[`marketplace/claude-cloud`](marketplace/claude-cloud). It includes one build
+analysis skill and the OAuth MCP connection, with no GKE installer or local
+execution workflow. Its directory listing is pending submission and approval.
+The repository marketplace installation above continues to include both skills.
+
 ### Self-hosted / on-prem
 
 The `hermetiq` plugin connects to Hermetiq Cloud (`https://mcp.cloud-usc1.hermetiq.io`).

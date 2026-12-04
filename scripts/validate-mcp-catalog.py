@@ -76,6 +76,8 @@ def name_set(entries: list[Any], key: str = "name") -> set[str]:
 
 def distributable_text_files() -> list[Path]:
     files = [path for path in SKILLS_ROOT.rglob("*") if path.is_file()]
+    cloud_bundle = REPO_ROOT / "marketplace" / "claude-cloud"
+    files.extend(path for path in cloud_bundle.rglob("*.md") if path.is_file())
     return [REPO_ROOT / "README.md", *sorted(files)]
 
 
