@@ -25,10 +25,5 @@
       "url": "https://mcp.cloud-usc1.hermetiq.io"
     }
   },
-  "displayName": "Hermetiq",
-  "icon": "./assets/icon.png",
-  "privacyPolicyUrl": "https://www.hermetiq.com/privacy-policy",
-  "termsOfServiceUrl": "https://www.hermetiq.com/terms-of-service",
-  "supportUrl": "https://www.hermetiq.com/contact",
-  "documentationUrl": "https://www.hermetiq.com/docs"
+  "displayName": "Hermetiq"
 }
