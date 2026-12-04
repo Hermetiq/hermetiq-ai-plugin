@@ -1,0 +1,25 @@
+{
+  "name": "hermetiq",
+  "version": "1.6.0",
+  "description": "Investigate Bazel builds, cache misses, failures, and remote execution with Hermetiq telemetry.",
+  "author": {
+    "name": "Hermetiq",
+    "url": "https://hermetiq.com"
+  },
+  "homepage": "https://hermetiq.com/docs",
+  "repository": "https://github.com/Hermetiq/hermetiq-ai-plugin",
+  "license": "Apache-2.0",
+  "keywords": [
+    "bazel",
+    "buildbarn",
+    "remote-execution",
+    "remote-cache",
+    "build-optimization",
+    "build-intelligence",
+    "build-infrastructure"
+  ],
+  "displayName": "Hermetiq",
+  "logo": "assets/icon.png",
+  "skills": "./skills",
+  "mcpServers": ".cursor-plugin/mcp.json"
+}

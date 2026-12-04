@@ -1,0 +1,49 @@
+{
+  "name": "hermetiq",
+  "version": "1.6.0",
+  "description": "Investigate Bazel builds, cache misses, failures, and remote execution with Hermetiq telemetry.",
+  "author": {
+    "name": "Hermetiq",
+    "url": "https://hermetiq.com"
+  },
+  "homepage": "https://hermetiq.com/docs",
+  "repository": "https://github.com/Hermetiq/hermetiq-ai-plugin",
+  "license": "Apache-2.0",
+  "keywords": [
+    "bazel",
+    "buildbarn",
+    "remote-execution",
+    "remote-cache",
+    "build-optimization",
+    "build-intelligence",
+    "build-infrastructure"
+  ],
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Hermetiq",
+        "shortDescription": "Understand your Bazel builds",
+        "longDescription": "Investigate slow or failed Bazel builds, cache misses, remote execution, and Buildbarn infrastructure using your project\u2019s actual Hermetiq telemetry. The plugin connects to Hermetiq Cloud through OAuth and includes build-analysis and GKE installation skills. A Hermetiq account is required for Cloud analytics. Available evidence and tools depend on your project and deployment. Infrastructure changes require explicit confirmation.",
+        "developerName": "Hermetiq",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Bazel build analysis",
+          "Remote cache analysis",
+          "Remote execution diagnostics",
+          "Buildbarn configuration guidance"
+        ],
+        "websiteURL": "https://www.hermetiq.com",
+        "privacyPolicyURL": "https://www.hermetiq.com/privacy-policy",
+        "termsOfServiceURL": "https://www.hermetiq.com/terms-of-service",
+        "defaultPrompt": [
+          "Investigate my latest failed Bazel build.",
+          "Why did my remote cache hit rate drop?",
+          "Explain remote execution queue time for my latest build."
+        ],
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      }
+    }
+  }
+}

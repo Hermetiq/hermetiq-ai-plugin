@@ -1,0 +1,18 @@
+{
+  "name": "hermetiq",
+  "owner": {
+    "name": "Hermetiq",
+    "email": "support@hermetiq.com"
+  },
+  "metadata": {
+    "description": "Hermetiq build intelligence for Bazel",
+    "version": "1.6.0"
+  },
+  "plugins": [
+    {
+      "name": "hermetiq",
+      "source": "./plugins/hermetiq",
+      "description": "Investigate Bazel builds, cache misses, failures, and remote execution with Hermetiq telemetry."
+    }
+  ]
+}

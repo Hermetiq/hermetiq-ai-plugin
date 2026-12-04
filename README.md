@@ -11,6 +11,19 @@ Claude Desktop chat and Codex can use the same skills through the manual setup b
 
 [Claude Code](#install-in-claude-code) · [Claude Desktop chat](#install-in-claude-desktop-chat) · [Codex](#manual-setup-in-codex) · [Upgrading](#upgrade-to-the-latest-version) · [Usage](#usage) · [Developer validation](#developer-validation)
 
+## Marketplace packages
+
+The `plugins/hermetiq` folder includes manifests for Claude, Cursor, and the
+OpenAI plugin directory shared by ChatGPT and Codex. The Cursor catalog is
+`.cursor-plugin/marketplace.json`; the portable OpenAI manifest and OAuth MCP
+configuration are `plugins/hermetiq/plugin.json` and `plugins/hermetiq/mcp.json`.
+Public directory inclusion requires each marketplace's review and approval.
+These package files alone do not mean the plugin is listed.
+
+For the ready-to-run Buildkite and GitHub Actions starter, see
+[hermetiq-demo/bazel-ci-example](https://github.com/hermetiq-demo/bazel-ci-example)
+(repository access may be required).
+
 ## Capabilities
 
 - **Diagnose slow builds** — find critical-path bottlenecks, regressions, and parallelism gaps
