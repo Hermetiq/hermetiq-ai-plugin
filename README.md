@@ -13,10 +13,11 @@ Claude Desktop chat and Codex can use the same skills through the manual setup b
 
 ## Marketplace packages
 
-The `plugins/hermetiq` folder includes manifests for Claude, Cursor, and the
-OpenAI plugin directory shared by ChatGPT and Codex. The Cursor catalog is
-`.cursor-plugin/marketplace.json`; the portable OpenAI manifest and OAuth MCP
-configuration are `plugins/hermetiq/plugin.json` and `plugins/hermetiq/mcp.json`.
+The `plugins/hermetiq` folder includes manifests for Claude and Cursor. The
+Cursor catalog is `.cursor-plugin/marketplace.json`. OpenAI-specific manifests
+are kept in `marketplace/openai/` so Claude does not load another host’s OAuth
+settings. Build the ZIP for the OpenAI directory shared by ChatGPT and Codex
+with `python3 scripts/build-marketplace-zip.py --output hermetiq-openai.zip`.
 Public directory inclusion requires each marketplace's review and approval.
 These package files alone do not mean the plugin is listed.
 
