@@ -87,6 +87,9 @@ def manifest_versions(root: Path) -> tuple[str, ...]:
     except (KeyError, StopIteration, TypeError) as error:
         raise CheckError(f"missing Hermetiq version field: {error}") from error
     versions = (plugin_version, metadata_version, *entry_versions)
+    codex_manifest = root / "plugins/hermetiq/skills/.codex-plugin/plugin.json"
+    if codex_manifest.exists():
+        versions += (load_json(codex_manifest).get("version"),)
     if not all(isinstance(version, str) for version in versions):
         raise CheckError("all Hermetiq version fields must be strings")
     if len(set(versions)) != 1:

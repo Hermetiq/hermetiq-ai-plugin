@@ -9,7 +9,7 @@ The Claude Code plugin bundles a connection to the Hermetiq MCP server and two s
 
 Claude Desktop chat and Codex can use the same skills through the manual setup below.
 
-[Claude Code](#install-in-claude-code) · [Claude Desktop chat](#install-in-claude-desktop-chat) · [Codex](#manual-setup-in-codex) · [Upgrading](#upgrade-to-the-latest-version) · [Usage](#usage) · [Developer validation](#developer-validation)
+[Claude Code](#install-in-claude-code) · [Claude Desktop chat](#install-in-claude-desktop-chat) · [Codex self-hosted plugin](#native-skills-only-plugin-in-codex) · [Codex manual setup](#manual-setup-in-codex) · [Upgrading](#upgrade-to-the-latest-version) · [Usage](#usage) · [Developer validation](#developer-validation)
 
 ## Marketplace packages
 
@@ -182,9 +182,59 @@ Ask to use the skills by name, for example, "Use the hermetiq skill to analyze m
 latest build." The `/hermetiq:hermetiq` namespace applies to the Claude Code
 marketplace plugin.
 
+## Native skills-only plugin in Codex
+
+For self-hosted or on-prem deployments, install the `hermetiq-self-hosted`
+plugin through Codex's native marketplace. This package includes the same
+`hermetiq` and `on-prem-gke-install` skills maintained for the other clients.
+It bundles **no MCP server**, Cloud endpoint, OAuth login, hooks, or app
+connection. Your existing MCP connections remain under your control.
+
+```sh
+codex plugin marketplace add https://github.com/Hermetiq/hermetiq-ai-plugin.git --sparse .agents/plugins --sparse plugins/hermetiq/skills
+codex plugin add hermetiq-self-hosted@hermetiq
+```
+
+Use a current Codex client that provides `codex plugin`. Restart the client if
+the skills do not appear, then ask it to use the Hermetiq skill. Connect your
+own deployment separately using its exact configured MCP resource URL; see
+[Self-hosted / on-prem](#self-hosted--on-prem). An existing authenticated
+connection needs no changes. Installing skills does not grant telemetry access.
+
+To update to the marketplace's latest release:
+
+```sh
+codex plugin marketplace upgrade hermetiq
+codex plugin add hermetiq-self-hosted@hermetiq
+```
+
+To uninstall the skills, leaving your independently configured MCP server intact:
+
+```sh
+codex plugin remove hermetiq-self-hosted@hermetiq
+```
+
+If you previously copied these skills manually, remove only those two known
+manual skill directories after verifying the native plugin loads them, to avoid
+duplicate skill names. Do not remove your MCP configuration.
+
+This repository marketplace is an installable distribution channel. It does
+not imply approval or publication in OpenAI's universal directory. The native
+entry uses the [supported Codex compatibility manifest](https://developers.openai.com/plugins/build/plugins)
+so it can point directly at the existing skills directory without duplicating it.
+
 ## Manual setup in Codex
 
-These steps add an MCP connection and standalone skills to Codex.
+These manual steps add an MCP connection and standalone skills to Codex.
+For a native skills-only install, use the [plugin flow above](#native-skills-only-plugin-in-codex).
+The plugin installs skills; your deployment administrator supplies the MCP URL
+and authentication details. They are separate so an on-prem installation never
+inherits a bundled Cloud connection.
+
+Before configuring MCP, run `codex mcp list`. If `hermetiq` already exists,
+validate that connection with a representative read-only request instead of
+running another `codex mcp add` or replacing its URL. Run the add command below
+only when no connection with that name exists.
 
 ### 1. Add the MCP server
 

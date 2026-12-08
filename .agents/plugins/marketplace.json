@@ -1,0 +1,17 @@
+{
+  "name": "hermetiq",
+  "plugins": [
+    {
+      "name": "hermetiq-self-hosted",
+      "source": {
+        "source": "local",
+        "path": "./plugins/hermetiq/skills"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

@@ -24,7 +24,7 @@ def build(output: Path, root: Path = ROOT) -> None:
         for path in sorted((shared / directory).rglob("*")):
             if path.is_symlink():
                 raise ValueError(f"Package contains a symlink: {path}")
-            if path.is_file() and not {"evals", "__pycache__"}.intersection(path.parts):
+            if path.is_file() and not {"evals", "__pycache__", ".codex-plugin"}.intersection(path.parts):
                 files[path.relative_to(shared).as_posix()] = path
     for key in ("logo", "composerIcon"):
         name = manifest["extensions"]["com.openai"]["interface"][key].removeprefix("./")

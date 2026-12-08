@@ -21,7 +21,7 @@ class MarketplacePackageTest(unittest.TestCase):
                 self.assertIn("skills/hermetiq/SKILL.md", names)
                 self.assertIn("skills/on-prem-gke-install/SKILL.md", names)
                 self.assertIn("assets/icon.png", names)
-                self.assertFalse(any("evals/" in name or name.startswith((".claude-plugin/", ".cursor-plugin/")) for name in names))
+                self.assertFalse(any("evals/" in name or ".codex-plugin/" in name or name.startswith((".claude-plugin/", ".cursor-plugin/")) for name in names))
                 mcp = json.loads(archive.read("mcp.json"))
                 server = mcp["mcpServers"]["hermetiq"]
                 self.assertEqual(server["type"], "streamable-http")

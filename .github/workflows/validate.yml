@@ -32,4 +32,5 @@ jobs:
           python3 -m unittest
           scripts/test_validate_mcp_catalog.py
           scripts/test_run_mcp_evals.py
+          scripts/test_codex_self_hosted.py
           -v
