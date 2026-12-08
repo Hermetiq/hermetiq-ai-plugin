@@ -10,15 +10,7 @@
             "type": "oauth",
             "client": {
               "mode": "dcr"
-            },
-            "authorizationUrl": "https://auth.hermetiq.io/authorize",
-            "tokenUrl": "https://login.cloud.hermetiq.io/v1/oauth2/token",
-            "registrationUrl": "https://login.cloud.hermetiq.io/v1/oauth2/register",
-            "baseScopes": [
-              "openid",
-              "email",
-              "profile"
-            ]
+            }
           }
         }
       }

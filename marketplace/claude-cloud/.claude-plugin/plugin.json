@@ -1,7 +1,7 @@
 {
   "name": "hermetiq",
   "displayName": "Hermetiq",
-  "version": "1.6.1",
+  "version": "1.6.0",
   "description": "Investigate Bazel build failures, slow builds, cache misses, and remote execution with Hermetiq Cloud telemetry.",
   "author": {"name": "Hermetiq", "url": "https://www.hermetiq.com"},
   "homepage": "https://www.hermetiq.com/docs",
