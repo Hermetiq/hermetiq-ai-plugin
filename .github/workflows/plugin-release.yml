@@ -7,6 +7,23 @@ permissions:
   contents: read
 
 jobs:
+  codex-package:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        codex-version: [0.171.0-alpha.13, 0.174.0]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Install pinned Codex client without lifecycle scripts
+        run: npm install --ignore-scripts --no-save --prefix "$RUNNER_TEMP/codex-check" "@openai/codex@${{ matrix.codex-version }}"
+      - name: Require Codex to load MCP and both skills
+        run: python3 scripts/check-codex-package.py --codex "$RUNNER_TEMP/codex-check/node_modules/.bin/codex"
   validate:
     runs-on: ubuntu-latest
     steps:

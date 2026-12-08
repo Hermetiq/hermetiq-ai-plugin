@@ -16,8 +16,9 @@ Codex can discover the Cloud plugin through this repository marketplace. Claude 
 The `plugins/hermetiq` folder includes manifests for Claude and Cursor. The
 Cursor catalog is `.cursor-plugin/marketplace.json`; the Codex repository catalog
 is `.agents/plugins/marketplace.json`. OpenAI metadata is maintained in
-`marketplace/openai/` and mirrored to portable `plugin.json` and `mcp.json`
-entry points beside the shared skills. Claude retains its own host manifest.
+`marketplace/openai/`. The portable `plugin.json` beside the shared skills is
+mirrored from that metadata; its `mcp.json` omits submission-only auth extensions
+and lets Codex discover OAuth from the server. Claude retains its own host manifest.
 After changing OpenAI metadata, run
 `python3 scripts/build-marketplace-zip.py --sync-repo-package --output /tmp/hermetiq-openai.zip`.
 Normal ZIP builds reject stale repository entry points.

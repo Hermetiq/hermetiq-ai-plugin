@@ -20,11 +20,25 @@ def validate_oauth(mcp: dict) -> None:
             raise ValueError(f"OAuth {field} must be a public HTTPS endpoint")
 
 
+def repo_package_files(root: Path) -> dict[str, bytes]:
+    """Generate Codex runtime files separately from submission-only OAuth metadata."""
+    metadata = root / "marketplace/openai"
+    mcp = json.loads((metadata / "mcp.json").read_text())
+    # Codex rejects server-level extensions and drops the entire connection.
+    # Repository installs use the server's standard OAuth discovery instead;
+    # the public submission ZIP still needs the explicit OpenAI auth settings.
+    for server in mcp["mcpServers"].values():
+        server.pop("extensions", None)
+    return {
+        "plugin.json": (metadata / "plugin.json").read_bytes(),
+        "mcp.json": (json.dumps(mcp, indent=2) + "\n").encode(),
+    }
+
+
 def sync_repo_package(root: Path = ROOT) -> None:
     """Generate the portable entry points beside the shared skills/assets."""
-    for name in ("plugin.json", "mcp.json"):
-        source = root / "marketplace/openai" / name
-        (root / "plugins/hermetiq" / name).write_bytes(source.read_bytes())
+    for name, content in repo_package_files(root).items():
+        (root / "plugins/hermetiq" / name).write_bytes(content)
 
 
 def build(output: Path, root: Path = ROOT) -> None:
@@ -36,8 +50,8 @@ def build(output: Path, root: Path = ROOT) -> None:
         raise ValueError("OpenAI and Claude plugin versions must match")
     validate_oauth(json.loads((metadata / "mcp.json").read_text()))
     files = {}
-    for name in ("plugin.json", "mcp.json"):
-        if (shared / name).read_bytes() != (metadata / name).read_bytes():
+    for name, content in repo_package_files(root).items():
+        if (shared / name).read_bytes() != content:
             raise ValueError(f"Stale repository {name}; run --sync-repo-package")
         files[name] = metadata / name
     for name in ("LICENSE", "README.md"):

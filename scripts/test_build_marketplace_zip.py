@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -57,9 +58,37 @@ class MarketplacePackageTest(unittest.TestCase):
         self.assertEqual(entry["name"], manifest["name"])
         self.assertTrue((package / "skills/hermetiq/SKILL.md").is_file())
         self.assertTrue((package / "skills/on-prem-gke-install/SKILL.md").is_file())
-        for name in ("plugin.json", "mcp.json"):
-            self.assertEqual((package / name).read_bytes(),
-                             (root / "marketplace/openai" / name).read_bytes())
+        self.assertEqual((package / "plugin.json").read_bytes(),
+                         (root / "marketplace/openai/plugin.json").read_bytes())
+        mcp = json.loads((package / "mcp.json").read_text())
+        server, = mcp["mcpServers"].values()
+        self.assertEqual(server, {
+            "type": "streamable-http",
+            "url": "https://mcp.cloud-usc1.hermetiq.io",
+        })
+
+    def test_sync_preserves_submission_oauth_and_repairs_repo_runtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(MODULE.ROOT / "marketplace/openai", root / "marketplace/openai")
+            shutil.copytree(MODULE.ROOT / "plugins/hermetiq", root / "plugins/hermetiq")
+            source = root / "marketplace/openai/mcp.json"
+            original = source.read_bytes()
+            runtime = root / "plugins/hermetiq/mcp.json"
+            # Reproduce the broken package: submission-only extensions copied
+            # into the runtime cause Codex to silently omit the MCP connection.
+            runtime.write_bytes(original)
+            with self.assertRaisesRegex(ValueError, "Stale repository mcp.json"):
+                MODULE.build(root / "package.zip", root)
+            MODULE.sync_repo_package(root)
+            self.assertNotIn("extensions", json.loads(runtime.read_text())["mcpServers"]["hermetiq"])
+            self.assertEqual(source.read_bytes(), original)
+            MODULE.build(root / "package.zip", root)
+            with zipfile.ZipFile(root / "package.zip") as archive:
+                self.assertEqual(archive.read("mcp.json"), original)
+            generated = runtime.read_bytes()
+            MODULE.sync_repo_package(root)
+            self.assertEqual(runtime.read_bytes(), generated)
 
     def test_stale_repository_entry_point_rejects_the_package(self):
         with tempfile.TemporaryDirectory() as directory:
