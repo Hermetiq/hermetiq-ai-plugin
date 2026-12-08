@@ -1,0 +1,20 @@
+{
+  "name": "hermetiq",
+  "interface": {
+    "displayName": "Hermetiq"
+  },
+  "plugins": [
+    {
+      "name": "hermetiq",
+      "source": {
+        "source": "local",
+        "path": "./plugins/hermetiq"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

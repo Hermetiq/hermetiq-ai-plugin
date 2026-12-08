@@ -1,6 +1,6 @@
 {
   "name": "hermetiq",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Investigate Bazel builds, cache misses, failures, and remote execution with Hermetiq telemetry.",
   "author": {
     "name": "Hermetiq",
@@ -46,7 +46,7 @@
         "supportURL": "https://www.hermetiq.com/contact"
       },
       "publication": {
-        "release_notes": "Initial marketplace package for Hermetiq Cloud, with Bazel analysis and GKE installation skills, OAuth MCP configuration, and publisher assets."
+        "release_notes": "Add Codex repository marketplace distribution and complete the OAuth submission metadata using the production authorization server discovery endpoints. Shared skills are unchanged."
       },
       "review": {
         "test_cases": {

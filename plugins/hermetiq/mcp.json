@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "hermetiq": {
+      "type": "streamable-http",
+      "url": "https://mcp.cloud-usc1.hermetiq.io",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {
+              "mode": "dcr"
+            },
+            "authorizationUrl": "https://auth.hermetiq.io/authorize",
+            "tokenUrl": "https://login.cloud.hermetiq.io/v1/oauth2/token",
+            "registrationUrl": "https://login.cloud.hermetiq.io/v1/oauth2/register",
+            "baseScopes": [
+              "openid",
+              "email",
+              "profile"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

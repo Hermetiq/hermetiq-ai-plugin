@@ -7,17 +7,20 @@ The Claude Code plugin bundles a connection to the Hermetiq MCP server and two s
 - **[`hermetiq`](plugins/hermetiq/skills/hermetiq/SKILL.md)** analyzes build performance, cache misses, failures, and Buildbarn infrastructure using your project's telemetry.
 - **[`on-prem-gke-install`](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md)** guides Hermetiq and Buildbarn installation on GKE, including Helm chart testing, Auth0 setup, and installation troubleshooting.
 
-Claude Desktop chat and Codex can use the same skills through the manual setup below.
+Codex can discover the Cloud plugin through this repository marketplace. Claude Desktop chat and self-hosted Codex setups can use the manual setup below.
 
-[Claude Code](#install-in-claude-code) · [Claude Desktop chat](#install-in-claude-desktop-chat) · [Codex](#manual-setup-in-codex) · [Upgrading](#upgrade-to-the-latest-version) · [Usage](#usage) · [Developer validation](#developer-validation)
+[Claude Code](#install-in-claude-code) · [Claude Desktop chat](#install-in-claude-desktop-chat) · [Codex](#install-the-repository-marketplace-in-codex) · [Upgrading](#upgrade-to-the-latest-version) · [Usage](#usage) · [Developer validation](#developer-validation)
 
 ## Marketplace packages
 
 The `plugins/hermetiq` folder includes manifests for Claude and Cursor. The
-Cursor catalog is `.cursor-plugin/marketplace.json`. OpenAI-specific manifests
-are kept in `marketplace/openai/` so Claude does not load another host’s OAuth
-settings. Build the ZIP for the OpenAI directory shared by ChatGPT and Codex
-with `python3 scripts/build-marketplace-zip.py --output hermetiq-openai.zip`.
+Cursor catalog is `.cursor-plugin/marketplace.json`; the Codex repository catalog
+is `.agents/plugins/marketplace.json`. OpenAI metadata is maintained in
+`marketplace/openai/` and mirrored to portable `plugin.json` and `mcp.json`
+entry points beside the shared skills. Claude retains its own host manifest.
+After changing OpenAI metadata, run
+`python3 scripts/build-marketplace-zip.py --sync-repo-package --output /tmp/hermetiq-openai.zip`.
+Normal ZIP builds reject stale repository entry points.
 Public directory inclusion requires each marketplace's review and approval.
 These package files alone do not mean the plugin is listed.
 
@@ -181,6 +184,27 @@ In Claude Desktop:
 Ask to use the skills by name, for example, "Use the hermetiq skill to analyze my
 latest build." The `/hermetiq:hermetiq` namespace applies to the Claude Code
 marketplace plugin.
+
+## Install the repository marketplace in Codex
+
+Add `Hermetiq/hermetiq-ai-plugin` with **Add plugin marketplace** in Codex, or
+register the source from the CLI:
+
+```bash
+codex plugin marketplace add Hermetiq/hermetiq-ai-plugin
+```
+
+In the Plugins Directory, choose the **Hermetiq** source, install **Hermetiq**,
+and complete Hermetiq OAuth when prompted. Start a new chat and ask it to confirm
+the selected project before investigating a build. The Cloud plugin requires
+a Hermetiq account and project access; existing account limits and service terms
+apply. It does not include free capacity, an API subscription or automatic
+infrastructure changes.
+
+This Git-backed source is separate from OpenAI's universal public directory.
+Adding the source does not mean OpenAI has reviewed or approved Hermetiq. See
+[Codex packaging and review status](docs/codex-marketplace.md) for prerequisites
+and the remaining public-directory submission gates.
 
 ## Manual setup in Codex
 
