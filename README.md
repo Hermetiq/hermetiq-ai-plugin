@@ -191,9 +191,12 @@ It bundles **no MCP server**, Cloud endpoint, OAuth login, hooks, or app
 connection. Your existing MCP connections remain under your control.
 
 ```sh
-codex plugin marketplace add https://github.com/Hermetiq/hermetiq-ai-plugin.git --sparse .agents/plugins --sparse plugins/hermetiq/skills
+codex plugin marketplace add https://github.com/Hermetiq/hermetiq-ai-plugin.git --sparse .agents/plugins --sparse plugins/hermetiq
 codex plugin add hermetiq-self-hosted@hermetiq
 ```
+
+The marketplace also retains `hermetiq@hermetiq`, the existing Cloud plugin
+with its bundled MCP connection. The self-hosted package remains skills-only.
 
 Use a current Codex client that provides `codex plugin`. Restart the client if
 the skills do not appear, then ask it to use the Hermetiq skill. Connect your

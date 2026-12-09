@@ -15,6 +15,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / 'plugins/hermetiq/skills'
 
 class PackageTests(unittest.TestCase):
+    def test_native_catalog_preserves_cloud_plugin(self):
+        market = json.loads((ROOT / '.agents/plugins/marketplace.json').read_text())
+        entries = {entry['name']: entry for entry in market['plugins']}
+        self.assertEqual(set(entries), {'hermetiq', 'hermetiq-self-hosted'})
+        self.assertEqual((ROOT / entries['hermetiq']['source']['path']).resolve(), SKILLS.parent)
+        self.assertEqual(entries['hermetiq']['policy'], {'installation': 'AVAILABLE', 'authentication': 'ON_INSTALL'})
+
     def test_marketplace_points_at_canonical_skills(self):
         market = json.loads((ROOT / '.agents/plugins/marketplace.json').read_text())
         entry = next(e for e in market['plugins'] if e['name'] == 'hermetiq-self-hosted')
@@ -44,6 +51,7 @@ class PackageTests(unittest.TestCase):
             # This is an isolated lifecycle fixture, not another maintained skill tree.
             shutil.copytree(ROOT / '.agents', source / '.agents')
             shutil.copytree(SKILLS, source / 'plugins/hermetiq/skills')
+            shutil.copytree(ROOT / 'plugins/hermetiq/.claude-plugin', source / 'plugins/hermetiq/.claude-plugin')
             home = temp / 'codex-home'
             home.mkdir()
             config = home / 'config.toml'
@@ -57,6 +65,9 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(tomllib.loads(config.read_text())['mcp_servers'], customer)
                 return json.loads(result.stdout)
             run('marketplace', 'add', str(source), '--json')
+            available = run('list', '--available', '--marketplace', 'hermetiq', '--json')
+            self.assertEqual({plugin['name'] for plugin in available['available']},
+                             {'hermetiq', 'hermetiq-self-hosted'})
             installed = run('add', 'hermetiq-self-hosted@hermetiq', '--json')
             def verify(installed):
                 cache = Path(installed['installedPath'])
@@ -100,6 +111,11 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual({skill['name'] for skill in details['skills']}, names)
                 for component in ('mcpServers', 'hooks', 'apps'):
                     self.assertEqual(details[component], [])
+                cloud = request(4, 'plugin/read', {'marketplacePath': str(source / '.agents/plugins/marketplace.json'),
+                                                   'pluginName': 'hermetiq'})['plugin']
+                self.assertEqual(cloud['mcpServers'], ['hermetiq'])
+                self.assertEqual({skill['name'] for skill in cloud['skills']},
+                                 {'hermetiq:hermetiq', 'hermetiq:on-prem-gke-install'})
             finally:
                 server.terminate()
                 server.wait(timeout=10)
