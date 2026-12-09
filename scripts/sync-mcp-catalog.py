@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh the plugin's compact catalog from cloud-native's full fixture."""
+"""Refresh the plugin's compact catalog from the exported server fixture."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -22,15 +23,15 @@ DEFAULT_OUTPUT = (
     / "canonical-mcp-catalog.json"
 )
 DEFAULT_SERVER_OUTPUT = (
-    REPO_ROOT / "scripts" / "testdata" / "cloud-native-mcp-catalog.json.gz"
+    REPO_ROOT / "scripts" / "testdata" / "server-mcp-catalog.json.gz"
 )
 DEFAULT_PROVENANCE_OUTPUT = (
     REPO_ROOT
     / "scripts"
     / "testdata"
-    / "cloud-native-mcp-catalog.provenance.json"
+    / "server-mcp-catalog.provenance.json"
 )
-SOURCE = "Hermetiq/cloud-native/bep-nats/mcpv2/testdata/catalog/current.json"
+SOURCE = "Hermetiq MCP server catalog"
 
 
 def parse_args() -> argparse.Namespace:
@@ -49,9 +50,23 @@ def names(entries: list[Any], key: str = "name") -> list[str]:
     return sorted(entry if isinstance(entry, str) else entry[key] for entry in entries)
 
 
+def public_catalog_bytes(server_bytes: bytes) -> bytes:
+    """Use neutral CI examples without changing the API contract."""
+    server_bytes = re.sub(
+        rb'("description"\s*:\s*")optional CI pipeline slug filter \(e\.g\. [^)"\\]*\)',
+        rb'\1optional CI pipeline slug filter (e.g. build-and-test)',
+        server_bytes,
+    )
+    return re.sub(
+        rb'("description"\s*:\s*")optional CI step key filter \(e\.g\. [^)"\\]*\)',
+        rb'\1optional CI step key filter (e.g. integration-tests)',
+        server_bytes,
+    )
+
+
 def main() -> int:
     args = parse_args()
-    server_bytes = args.server_catalog.read_bytes()
+    server_bytes = public_catalog_bytes(args.server_catalog.read_bytes())
     server = json.loads(server_bytes)
     current = json.loads(args.output.read_text(encoding="utf-8"))
     resources = names(server.get("resources", []), "uri")
