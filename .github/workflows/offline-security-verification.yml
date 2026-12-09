@@ -34,6 +34,12 @@ jobs:
           # absent from the sandbox. Mount only the resolved trusted executable.
           mkdir -p "$RUNNER_TEMP/offline-audit-tools"
           cp --dereference "$(command -v awk)" "$RUNNER_TEMP/offline-audit-tools/awk"
+          npm install --prefix "$RUNNER_TEMP/offline-audit-tools/codex-client" \
+            --ignore-scripts --no-audit --no-fund --save-exact @openai/codex@0.171.0-alpha.13.2
+          codex_binary="$(find "$RUNNER_TEMP/offline-audit-tools/codex-client/node_modules/@openai" \
+            -type f -path '*/vendor/x86_64-unknown-linux-musl/codex/codex' -print -quit)"
+          test -n "$codex_binary"
+          install -m 0555 "$codex_binary" "$RUNNER_TEMP/offline-audit-tools/codex"
           # Ubuntu's runner policy denies namespace setup by unprivileged bwrap.
           # This fresh VM runs no target code until the isolation preflight passes.
           if sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
@@ -82,3 +88,16 @@ jobs:
             -- python3 -I -m unittest discover -s scripts -p 'test_*.py' -v
           cat "$scratch/packaging.log"
           test "$(cat "$scratch/packaging.exit")" = 0
+      - name: Verify pinned native Codex lifecycle without network or account credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/plugin48-native"
+          mkdir -p "$scratch"
+          wrapper=.github/scripts/offline-sandbox-run.sh
+          bash "$wrapper" --target "$GITHUB_WORKSPACE" --scratch "$scratch" --name native-client \
+            --copy . --bin "$RUNNER_TEMP/offline-audit-tools/codex" \
+            --mem 2147483648 --disk 536870912 --timeout 240 --max-output 1048576 \
+            -- /bin/sh -c 'codex --version && env RUN_CODEX_PLUGIN_LIFECYCLE=1 python3 -I -m unittest discover -s scripts -p test_codex_self_hosted.py -v'
+          cat "$scratch/native-client.log"
+          test "$(cat "$scratch/native-client.exit")" = 0
