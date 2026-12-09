@@ -178,12 +178,12 @@ exec "$@"'
 
 cpu=$(( timeout_s * 4 ))
 set +e
-bwrap --unshare-all --die-with-parent --new-session --clearenv \
+bwrap --unshare-all --die-with-parent --new-session --clearenv --cap-drop ALL \
   --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
   --symlink usr/bin /bin --symlink usr/sbin /sbin \
   --proc /proc --dev /dev --ro-bind-data 3 /etc/hosts \
   --size "$disk" --tmpfs /work --size 268435456 --tmpfs /tmp \
-  "${binds[@]}" \
+  "${binds[@]}" --remount-ro / \
   --setenv HOME /work/.home --setenv TMPDIR /tmp --setenv PATH "$path" \
   --setenv LANG C.UTF-8 --setenv CF_AUDIT_CHDIR "$chdir" "${envs[@]}" \
   --chdir / \

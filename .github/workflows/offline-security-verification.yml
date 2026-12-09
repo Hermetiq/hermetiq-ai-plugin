@@ -35,7 +35,7 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
           wrapper=.github/scripts/offline-sandbox-run.sh
-          echo "3559489bfb67885f8b836e63cd85c382cd91fccfec16e1a15160bb237e53e2c9  $wrapper" | sha256sum --check --strict
+          echo "e963ab928fefb868f31b3bbc78a08f5c3c412169e62c24ef0993ad128e7ab101  $wrapper" | sha256sum --check --strict
           printf 'plugin source: %s\n' "$(git rev-parse HEAD)"
       - name: Prove offline, read-only and resource controls before target execution
         shell: bash
