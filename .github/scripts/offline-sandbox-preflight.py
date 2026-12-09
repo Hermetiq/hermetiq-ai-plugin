@@ -22,7 +22,12 @@ def main():
     assert os.environ['HOME'] == '/work/.home'
     assert os.environ['TMPDIR'] == '/tmp'
     assert not Path('/var/run/docker.sock').exists()
-    for directory in ('/target', '/usr', '/etc'):
+    for filesystem in ('/', '/dev', '/proc'):
+        assert os.statvfs(filesystem).f_flag & os.ST_RDONLY, f'writable mount: {filesystem}'
+    protected = ['/target', '/usr', '/etc', '/dev']
+    if Path('/dev/shm').is_dir():
+        protected.append('/dev/shm')
+    for directory in protected:
         try:
             with open(f'{directory}/audit-write-probe', 'x'):
                 pass

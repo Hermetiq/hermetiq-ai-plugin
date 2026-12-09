@@ -183,7 +183,7 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv --cap-drop ALL \
   --symlink usr/bin /bin --symlink usr/sbin /sbin \
   --proc /proc --dev /dev --ro-bind-data 3 /etc/hosts \
   --size "$disk" --tmpfs /work --size 268435456 --tmpfs /tmp \
-  "${binds[@]}" --remount-ro / \
+  "${binds[@]}" --remount-ro /dev --remount-ro /proc --remount-ro / \
   --setenv HOME /work/.home --setenv TMPDIR /tmp --setenv PATH "$path" \
   --setenv LANG C.UTF-8 --setenv CF_AUDIT_CHDIR "$chdir" "${envs[@]}" \
   --chdir / \
