@@ -76,10 +76,10 @@
               "expected_behavior": "Describe the returned time window, evidence coverage, and timing trends without inventing a baseline or savings."
             },
             {
-              "description": "Read shared infrastructure health",
-              "prompt": "Check my Buildbarn infrastructure health.",
-              "tools_triggered": "summarize_infrastructure_health",
-              "expected_behavior": "Report the component assessments and evidence; label shared-namespace telemetry and report missing metrics as unavailable."
+              "description": "Confirm the selected sample project",
+              "prompt": "Which Hermetiq project am I connected to? Show its name and dashboard link if available.",
+              "tools_triggered": "get_project",
+              "expected_behavior": "Identify the sample project selected during OAuth and return its dashboard link if the tool provides one. Do not list or switch projects."
             }
           ],
           "negative": [
