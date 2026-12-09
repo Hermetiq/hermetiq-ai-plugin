@@ -22,13 +22,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Prepare trusted Linux sandbox tools
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends bubblewrap python3 git util-linux
+          sudo apt-get install -y --no-install-recommends bubblewrap python3 git util-linux gawk zip unzip
+          # /usr/bin/awk can point through /etc/alternatives, which is intentionally
+          # absent from the sandbox. Mount only the resolved trusted executable.
+          mkdir -p "$RUNNER_TEMP/offline-audit-tools"
+          cp --dereference "$(command -v awk)" "$RUNNER_TEMP/offline-audit-tools/awk"
           # Ubuntu's runner policy denies namespace setup by unprivileged bwrap.
           # This fresh VM runs no target code until the isolation preflight passes.
           if sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
@@ -72,7 +77,7 @@ jobs:
           mkdir -p "$scratch"
           wrapper=.github/scripts/offline-sandbox-run.sh
           bash "$wrapper" --target "$GITHUB_WORKSPACE" --scratch "$scratch" --name packaging \
-            --copy . \
+            --copy . --bin "$RUNNER_TEMP/offline-audit-tools/awk" \
             --mem 1073741824 --disk 268435456 --timeout 180 --max-output 1048576 \
             -- python3 -I -m unittest discover -s scripts -p 'test_*.py' -v
           cat "$scratch/packaging.log"
