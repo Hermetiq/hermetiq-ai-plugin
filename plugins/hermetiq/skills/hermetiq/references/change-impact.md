@@ -1,6 +1,3 @@
-<!-- Source of truth: Hermetiq/cloud-native bep-nats/mcpv2/testdata/change_impact_skill_reference.md.
-     Edit it there, then copy it verbatim into hermetiq-ai-plugin as references/change-impact.md. -->
-
 # Change impact
 
 Reference topic for the Hermetiq plugin skill: what a change-impact snapshot

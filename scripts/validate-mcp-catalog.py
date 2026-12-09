@@ -53,7 +53,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--server-catalog",
         type=Path,
-        help="cloud-native mcpv2 catalog fixture; also validates exact set parity and eval arguments",
+        help="exported MCP server catalog; also validates exact set parity and eval arguments",
     )
     parser.add_argument(
         "--server-provenance",
