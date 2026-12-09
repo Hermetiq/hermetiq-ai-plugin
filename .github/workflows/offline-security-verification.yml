@@ -37,7 +37,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/offline-audit-tools/codex-client" \
             --ignore-scripts --no-audit --no-fund --save-exact @openai/codex@0.171.0-alpha.13.2
           codex_binary="$(find "$RUNNER_TEMP/offline-audit-tools/codex-client/node_modules/@openai" \
-            -type f -path '*/vendor/x86_64-unknown-linux-musl/codex/codex' -print -quit)"
+            -type f -path '*/vendor/x86_64-unknown-linux-musl/bin/codex' -print -quit)"
           test -n "$codex_binary"
           install -m 0555 "$codex_binary" "$RUNNER_TEMP/offline-audit-tools/codex"
           # Ubuntu's runner policy denies namespace setup by unprivileged bwrap.
