@@ -174,6 +174,34 @@ class PluginVersionCheckTest(unittest.TestCase):
         self.assertEqual(completed.returncode, 1)
         self.assertIn("must be greater than", completed.stderr)
 
+    def test_rejects_stale_optional_client_versions(self) -> None:
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        self.skill.write_text("new guidance\n", encoding="utf-8")
+        self.write_versions("1.3.0")
+        for relative in (
+            "plugins/hermetiq/skills/.codex-plugin/plugin.json",
+            "plugins/hermetiq/.cursor-plugin/plugin.json",
+            "marketplace/openai/plugin.json",
+            ".cursor-plugin/marketplace.json",
+        ):
+            with self.subTest(manifest=relative):
+                manifest = self.root / relative
+                manifest.parent.mkdir(parents=True, exist_ok=True)
+                def write(version: str) -> None:
+                    value = {"version": version}
+                    if relative == ".cursor-plugin/marketplace.json":
+                        value = {"metadata": value}
+                    manifest.write_text(json.dumps(value) + "\n", encoding="utf-8")
+                write("1.2.0")
+                self.commit("leave one client stale")
+                completed = self.check(base)
+                self.assertEqual(completed.returncode, 1)
+                self.assertIn("must match", completed.stderr)
+                write("1.3.0")
+                self.commit("synchronize client")
+                completed = self.check(base)
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+
     def test_rejects_version_reused_on_diverged_current_base(self) -> None:
         self.git("switch", "-c", "candidate")
         self.skill.write_text("candidate guidance\n", encoding="utf-8")

@@ -87,15 +87,22 @@ def manifest_versions(root: Path) -> tuple[str, ...]:
     except (KeyError, StopIteration, TypeError) as error:
         raise CheckError(f"missing Hermetiq version field: {error}") from error
     versions = (plugin_version, metadata_version, *entry_versions)
-    codex_manifest = root / "plugins/hermetiq/skills/.codex-plugin/plugin.json"
-    if codex_manifest.exists():
-        versions += (load_json(codex_manifest).get("version"),)
+    for relative in (
+        "plugins/hermetiq/skills/.codex-plugin/plugin.json",
+        "plugins/hermetiq/.cursor-plugin/plugin.json",
+        "marketplace/openai/plugin.json",
+    ):
+        client_manifest = root / relative
+        if client_manifest.exists():
+            versions += (load_json(client_manifest).get("version"),)
+    cursor_marketplace = root / ".cursor-plugin/marketplace.json"
+    if cursor_marketplace.exists():
+        versions += (load_json(cursor_marketplace).get("metadata", {}).get("version"),)
     if not all(isinstance(version, str) for version in versions):
         raise CheckError("all Hermetiq version fields must be strings")
     if len(set(versions)) != 1:
         raise CheckError(
-            "plugin.json version, marketplace metadata.version, and every "
-            f"marketplace plugin version must match (found {versions})"
+            f"Hermetiq client and marketplace versions must match (found {versions})"
         )
     SemVer.parse(plugin_version)
     return versions
