@@ -14,8 +14,10 @@ def main():
     assert int(status['CapEff'].strip(), 16) == 0
     assert int(status['CapPrm'].strip(), 16) == 0
     assert status['NoNewPrivs'].strip() == '1'
-    allowed = {'HOME', 'TMPDIR', 'PATH', 'LANG', 'CF_AUDIT_CHDIR', 'PWD', 'SHLVL', '_'}
-    assert set(os.environ) <= allowed, 'unexpected inherited environment'
+    allowed = {'HOME', 'TMPDIR', 'PATH', 'LANG', 'CF_AUDIT_CHDIR', 'PWD', 'SHLVL', '_', 'LC_CTYPE'}
+    assert set(os.environ) <= allowed, f'unexpected environment names: {sorted(set(os.environ) - allowed)}'
+    # CPython may coerce an unavailable locale in the otherwise empty rootfs.
+    assert os.environ.get('LC_CTYPE') in (None, 'C.UTF-8', 'C.utf8', 'C.UTF8')
     assert os.environ['HOME'] == '/work/.home'
     assert os.environ['TMPDIR'] == '/tmp'
     assert not Path('/var/run/docker.sock').exists()
