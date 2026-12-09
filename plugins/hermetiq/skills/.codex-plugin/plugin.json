@@ -1,0 +1,27 @@
+{
+  "name": "hermetiq-self-hosted",
+  "version": "1.7.0",
+  "description": "Bazel and Buildbarn skills for your existing Hermetiq deployment. Includes no MCP server or Cloud connection.",
+  "author": {
+    "name": "Hermetiq",
+    "url": "https://hermetiq.com"
+  },
+  "homepage": "https://hermetiq.com/docs",
+  "repository": "https://github.com/Hermetiq/hermetiq-ai-plugin",
+  "license": "Apache-2.0",
+  "skills": [
+    "./hermetiq",
+    "./on-prem-gke-install"
+  ],
+  "interface": {
+    "displayName": "Hermetiq Self-hosted",
+    "shortDescription": "Bazel skills for your deployment",
+    "longDescription": "Use the Hermetiq build-analysis and GKE skills with your existing deployment connection. This skills-only package does not add or change MCP servers.",
+    "developerName": "Hermetiq",
+    "category": "Developer Tools",
+    "websiteURL": "https://hermetiq.com",
+    "defaultPrompt": [
+      "Investigate my latest failed Bazel build."
+    ]
+  }
+}

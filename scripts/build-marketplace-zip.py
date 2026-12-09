@@ -4,8 +4,20 @@ import argparse
 import json
 from pathlib import Path
 import zipfile
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def validate_oauth(mcp: dict) -> None:
+    """Catch incomplete public-submission settings before the portal upload."""
+    auth = mcp["mcpServers"]["hermetiq"]["extensions"]["com.openai"]["auth"]
+    if auth.get("type") != "oauth" or auth.get("client") != {"mode": "dcr"}:
+        raise ValueError("Hermetiq Cloud requires OAuth with dynamic registration")
+    for field in ("authorizationUrl", "tokenUrl", "registrationUrl"):
+        url = urlsplit(auth.get(field, ""))
+        if url.scheme != "https" or not url.hostname or url.username or url.password:
+            raise ValueError(f"OAuth {field} must be an HTTPS endpoint")
 
 
 def build(output: Path, root: Path = ROOT) -> None:
@@ -15,6 +27,7 @@ def build(output: Path, root: Path = ROOT) -> None:
     runtime = json.loads((shared / ".claude-plugin/plugin.json").read_text())
     if manifest["version"] != runtime["version"]:
         raise ValueError("OpenAI and Claude plugin versions must match")
+    validate_oauth(json.loads((metadata / "mcp.json").read_text()))
     files = {}
     for name in ("plugin.json", "mcp.json"):
         files[name] = metadata / name
@@ -24,7 +37,7 @@ def build(output: Path, root: Path = ROOT) -> None:
         for path in sorted((shared / directory).rglob("*")):
             if path.is_symlink():
                 raise ValueError(f"Package contains a symlink: {path}")
-            if path.is_file() and not {"evals", "__pycache__"}.intersection(path.parts):
+            if path.is_file() and not {"evals", "__pycache__", ".codex-plugin"}.intersection(path.parts):
                 files[path.relative_to(shared).as_posix()] = path
     for key in ("logo", "composerIcon"):
         name = manifest["extensions"]["com.openai"]["interface"][key].removeprefix("./")
