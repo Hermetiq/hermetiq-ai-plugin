@@ -366,8 +366,8 @@ Repository tooling, relative to the repository root:
 
 | File | Description |
 |---|---|
-| [`scripts/testdata/cloud-native-mcp-catalog.json.gz`](scripts/testdata/cloud-native-mcp-catalog.json.gz) | Compressed server fixture for deterministic validation |
-| [`scripts/testdata/cloud-native-mcp-catalog.provenance.json`](scripts/testdata/cloud-native-mcp-catalog.provenance.json) | Fixture source revision and checksum |
+| [`scripts/testdata/server-mcp-catalog.json.gz`](scripts/testdata/server-mcp-catalog.json.gz) | Compressed server fixture for deterministic validation |
+| [`scripts/testdata/server-mcp-catalog.provenance.json`](scripts/testdata/server-mcp-catalog.provenance.json) | Fixture source revision and checksum |
 | [`scripts/validate-mcp-catalog.py`](scripts/validate-mcp-catalog.py) | Catalog-to-skill drift validator |
 | [`scripts/sync-mcp-catalog.py`](scripts/sync-mcp-catalog.py) | Refresh both catalog snapshots from the server fixture |
 | [`scripts/build-release-zip.sh`](scripts/build-release-zip.sh) | Build skill-only release archives, excluding development evals |
@@ -392,14 +392,14 @@ checker compares against a Git base ref; it does not inspect release tags.
 ## Developer validation
 
 From the repository root, use Python 3.12 (matching CI) and the bundled server
-fixture. These checks do not need access to the private server repository:
+fixture. These checks use only files included in this repository:
 
 ```bash
 hermetiq_catalog="$(mktemp)"
-gzip -dc scripts/testdata/cloud-native-mcp-catalog.json.gz > "$hermetiq_catalog"
+gzip -dc scripts/testdata/server-mcp-catalog.json.gz > "$hermetiq_catalog"
 python3 scripts/validate-mcp-catalog.py \
   --server-catalog "$hermetiq_catalog" \
-  --server-provenance scripts/testdata/cloud-native-mcp-catalog.provenance.json
+  --server-provenance scripts/testdata/server-mcp-catalog.provenance.json
 python3 scripts/check-plugin-version.py
 python3 scripts/validate-bazel-guidance.py
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
@@ -416,31 +416,33 @@ npx --yes @anthropic-ai/claude-code@2.1.231 plugin validate --strict plugins/her
 ### Refresh the server fixture (maintainers)
 
 CI validates every distributable text file under `plugins/hermetiq/skills/**`
-and eval arguments against an exact compressed snapshot of
-`Hermetiq/cloud-native`'s private
-`bep-nats/mcpv2/testdata/catalog/current.json`. The compact plugin catalog's
-`source`, `sourceRevision`, `server`, and `serverVersion` fields record the
-provenance. Because this public repository's GitHub token cannot read the
-private source repository, refresh and verify both snapshots locally from the
-latest `cloud-native` `origin/main` before releasing:
+and eval arguments against a compressed export of the Hermetiq MCP server
+catalog. The compact plugin catalog's `source`, `sourceRevision`, `server`,
+and `serverVersion` fields record its provenance.
+
+Before releasing, obtain a catalog export and its source revision from the
+server release process. Refresh both snapshots and verify them together:
 
 ```bash
-git -C ../cloud-native fetch origin main
-git -C ../cloud-native show \
-  origin/main:bep-nats/mcpv2/testdata/catalog/current.json \
-  > /tmp/hermetiq-mcp-catalog.json
 python3 scripts/sync-mcp-catalog.py \
-  --server-catalog /tmp/hermetiq-mcp-catalog.json \
-  --source-revision "$(git -C ../cloud-native rev-parse origin/main)"
-python3 scripts/validate-mcp-catalog.py \
-  --server-catalog /tmp/hermetiq-mcp-catalog.json \
-  --server-provenance scripts/testdata/cloud-native-mcp-catalog.provenance.json
+  --server-catalog /path/to/exported-mcp-catalog.json \
+  --source-revision "<source-revision>"
 ```
 
-CI verifies the uncompressed fixture checksum and matches its source and
-revision to the compact catalog. It cannot independently query whether that
-recorded revision is still the tip of private `cloud-native`; the authenticated
-refresh command above is therefore a required release step.
+The sync command replaces deployment-specific CI pipeline and step examples in
+catalog descriptions with neutral examples. Validate the resulting bundled export,
+whose checksum is recorded in the provenance file:
+
+```bash
+gzip -dc scripts/testdata/server-mcp-catalog.json.gz > /tmp/hermetiq-mcp-catalog.json
+python3 scripts/validate-mcp-catalog.py \
+  --server-catalog /tmp/hermetiq-mcp-catalog.json \
+  --server-provenance scripts/testdata/server-mcp-catalog.provenance.json
+```
+
+CI verifies that checksum and matches the source and revision to the compact
+catalog. Release maintainers must also confirm that the supplied export and
+revision match the intended server release.
 
 ### Run the live canary suite (maintainers)
 

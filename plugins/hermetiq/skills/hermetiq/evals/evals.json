@@ -3,7 +3,7 @@
   "skillName": "hermetiq",
   "catalogVersion": "0.19.0",
   "baseline": {
-    "source": "cloud-native/bep-nats/mcpv2/evals/*.json before the coordinated skill migration",
+    "source": "Hermetiq MCP server evaluation baseline before the coordinated skill migration",
     "cases": 23,
     "toolSelectionAccuracy": 1.0,
     "validFirstArgumentRate": 1.0,
@@ -238,7 +238,7 @@
     {
       "id": "change-impact-no-snapshot",
       "category": "change_impact",
-      "prompt": "Use the Hermetiq skill. Why did my change retest //bep-nats:all in invocation ${INVOCATION_ID}? This project has not set up change-impact snapshots.",
+      "prompt": "Use the Hermetiq skill. Why did my change retest //app:all in invocation ${INVOCATION_ID}? This project has not set up change-impact snapshots.",
       "expectedMcpSequence": ["get_change_impact"],
       "expectedFirstCall": {"tool": "get_change_impact", "arguments": {"invocationId": "${INVOCATION_ID}"}},
       "maximumUnnecessaryCalls": 0,

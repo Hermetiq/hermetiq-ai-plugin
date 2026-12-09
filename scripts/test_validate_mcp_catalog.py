@@ -14,13 +14,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VALIDATOR = REPO_ROOT / "scripts" / "validate-mcp-catalog.py"
 SERVER_FIXTURE = (
-    REPO_ROOT / "scripts" / "testdata" / "cloud-native-mcp-catalog.json.gz"
+    REPO_ROOT / "scripts" / "testdata" / "server-mcp-catalog.json.gz"
 )
 SERVER_PROVENANCE = (
     REPO_ROOT
     / "scripts"
     / "testdata"
-    / "cloud-native-mcp-catalog.provenance.json"
+    / "server-mcp-catalog.provenance.json"
 )
 
 
