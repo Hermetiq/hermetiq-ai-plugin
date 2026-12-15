@@ -11,6 +11,20 @@ Claude Desktop chat and Codex can use the same skills through the manual setup b
 
 [Claude Code](#install-in-claude-code) · [Claude Desktop chat](#install-in-claude-desktop-chat) · [Codex](#manual-setup-in-codex) · [Upgrading](#upgrade-to-the-latest-version) · [Usage](#usage) · [Developer validation](#developer-validation)
 
+## Marketplace packages
+
+The `plugins/hermetiq` folder includes manifests for Claude and Cursor. The
+Cursor catalog is `.cursor-plugin/marketplace.json`. OpenAI-specific manifests
+are kept in `marketplace/openai/` so Claude does not load another host’s OAuth
+settings. Build the ZIP for the OpenAI directory shared by ChatGPT and Codex
+with `python3 scripts/build-marketplace-zip.py --output hermetiq-openai.zip`.
+Public directory inclusion requires each marketplace's review and approval.
+These package files alone do not mean the plugin is listed.
+
+For the ready-to-run Buildkite and GitHub Actions starter, see
+[hermetiq-demo/bazel-ci-example](https://github.com/hermetiq-demo/bazel-ci-example)
+(repository access may be required).
+
 ## Capabilities
 
 - **Diagnose slow builds** — find critical-path bottlenecks, regressions, and parallelism gaps
@@ -71,6 +85,14 @@ Registration through Stytch; signing in to
 [the Cloud dashboard](https://dashboard.hermetiq.io) beforehand can simplify login.
 If authentication fails, open `/mcp`, select the Hermetiq server, and follow the
 sign-in prompts.
+
+### Claude Directory submission
+
+The Cloud analytics bundle for the Claude Directory is in
+[`marketplace/claude-cloud`](marketplace/claude-cloud). It includes one build
+analysis skill and the OAuth MCP connection, with no GKE installer or local
+execution workflow. Its directory listing is pending submission and approval.
+The repository marketplace installation above continues to include both skills.
 
 ### Self-hosted / on-prem
 

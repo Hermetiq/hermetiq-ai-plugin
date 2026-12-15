@@ -15,7 +15,15 @@
       "source": "./plugins/hermetiq",
       "description": "Bazel build optimization skill with deep Buildbarn and remote execution expertise. Interprets Hermetiq MCP tool results with domain knowledge.",
       "version": "1.6.3",
-      "keywords": ["bazel", "buildbarn", "remote-execution", "remote-cache", "build-optimization", "build-intelligence", "build-infrastructure"],
+      "keywords": [
+        "bazel",
+        "buildbarn",
+        "remote-execution",
+        "remote-cache",
+        "build-optimization",
+        "build-intelligence",
+        "build-infrastructure"
+      ],
       "license": "Apache-2.0"
     },
     {
@@ -23,10 +31,21 @@
       "source": "./plugins/hermetiq/skills",
       "description": "Hermetiq skills without the bundled Hermetiq Cloud MCP server, for self-hosted deployments. Connect your deployment's MCP server with claude mcp add.",
       "version": "1.6.3",
-      "author": { "name": "Hermetiq", "url": "https://hermetiq.com" },
+      "author": {
+        "name": "Hermetiq",
+        "url": "https://hermetiq.com"
+      },
       "homepage": "https://hermetiq.com/docs",
       "repository": "https://github.com/Hermetiq/hermetiq-ai-plugin",
-      "keywords": ["bazel", "buildbarn", "remote-execution", "remote-cache", "build-optimization", "build-intelligence", "build-infrastructure"],
+      "keywords": [
+        "bazel",
+        "buildbarn",
+        "remote-execution",
+        "remote-cache",
+        "build-optimization",
+        "build-intelligence",
+        "build-infrastructure"
+      ],
       "license": "Apache-2.0",
       "skills": "./"
     }

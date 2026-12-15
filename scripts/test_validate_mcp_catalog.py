@@ -72,6 +72,18 @@ class CatalogValidatorTest(unittest.TestCase):
         self.assertEqual(completed.returncode, 1)
         self.assertIn("absent from catalog: analyze_build", completed.stderr)
 
+    def test_rejects_unknown_tool_in_cloud_directory_bundle(self) -> None:
+        completed = self.run_with_packaged_file_suffix(
+            "hermetiq/SKILL.md", "\nCall `get_not_a_real_tool`.\n",
+            skill_root="marketplace/claude-cloud/skills",
+        )
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn(
+            "marketplace/claude-cloud/skills/hermetiq/SKILL.md: "
+            "backticked MCP-like name is absent from catalog: get_not_a_real_tool",
+            completed.stderr,
+        )
+
     def test_rejects_server_fixture_provenance_drift(self) -> None:
         with tempfile.TemporaryDirectory(prefix="hermetiq-mcp-provenance-test-") as directory:
             root = Path(directory)
@@ -114,7 +126,8 @@ class CatalogValidatorTest(unittest.TestCase):
         )
 
     def run_with_packaged_file_suffix(
-        self, relative_path: str, suffix: str
+        self, relative_path: str, suffix: str,
+        skill_root: str = "plugins/hermetiq/skills",
     ) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory(prefix="hermetiq-mcp-catalog-test-") as directory:
             root = Path(directory)
@@ -123,7 +136,11 @@ class CatalogValidatorTest(unittest.TestCase):
             source_skills = REPO_ROOT / "plugins" / "hermetiq" / "skills"
             target_skills = root / "plugins" / "hermetiq" / "skills"
             shutil.copytree(source_skills, target_skills)
-            target_file = target_skills / relative_path
+            shutil.copytree(
+                REPO_ROOT / "marketplace" / "claude-cloud",
+                root / "marketplace" / "claude-cloud",
+            )
+            target_file = root / skill_root / relative_path
             target_file.write_text(
                 target_file.read_text(encoding="utf-8") + suffix,
                 encoding="utf-8",
