@@ -165,11 +165,11 @@ sampled).
      `list_buildbarn_config_roots` for service roots. A field's reported type is
      a bare message name without package, so resolve a full `fqn` from
      `nested_message.fqn` at `depth >= 1` or via `search_buildbarn_config_schema`
-     before calling `describe_buildbarn_config_type`. Pass `schema` (`cdc` or
-     `pre_cdc`) once the config's shape is known; when omitted, the deployed
-     storage schema is tried first. Check `data.schema` (and `schemas[]` on
-     search results and roots) for which schema answered; bb-browser exists
-     only in `pre_cdc`.
+     before calling `describe_buildbarn_config_type`. Buildbarn configurations
+     use the `cdc` schema and bb-browser's uses `pre_cdc`; when `schema` is
+     omitted, `cdc` is tried first and then `pre_cdc`. Check `data.schema` (and
+     `schemas[]` on search results and roots) for which schema answered; a
+     field only `pre_cdc` defines is valid in bb-browser's configuration alone.
 2. **Corroborate with runtime health:** When `get_storage_health` is listed, call
    `get_storage_health(timeRange="24h")` (or the requested window, optionally
    filtered by `storageType` from its current schema). Updated servers support
@@ -307,8 +307,9 @@ errors (`version 'GLIBC_x.y' not found`, `cannot open shared object file`,
 `/usr/bin/env python3`). Empty stderr together with `DEADLINE_EXCEEDED` and a
 uniform `durationStats` clamp supports investigating a timeout, not a loader
 diagnosis. It does not prove a size-class cause or successful retry. Only
-`supersededBySuccessfulAttempt: true` establishes later success at the same
-digest; follow the failure flow in `SKILL.md` when the cause remains unresolved.
+`successfulRetry` with `supersededBySuccessfulAttempt: true` establishes a
+verified later success at the same digest and instance name; follow the failure
+flow in `SKILL.md` when the cause remains unresolved.
 
 Keep incident-time and current state separate. A historical Kubernetes warning
 is not an active fault without current corroboration. Today's ready workers,
@@ -328,7 +329,9 @@ configuration provenance; otherwise retain the historical cause as unknown.
    on failed remote actions. Many pods in a pool = pool image/config issue; one
    pod = node drift (inspect `list_buildbarn_events` and `get_buildbarn_pod_logs`).
 4. **Check the requested command and toolchain hermeticity:** Call
-   `get_remote_action_command` on a failed action digest. Record
+   `get_remote_action_command` with a failed action's `digest` and the
+   `instanceName` from the same `find_actions` or `find_remote_actions` row
+   (both are required). Record
    `data.command.platform.properties` (including `container-image`) and the
    failing executable path:
    - Path under `external/` (e.g., `external/llvm_toolchain_llvm/bin/clang`):
@@ -339,7 +342,9 @@ configuration provenance; otherwise retain the historical cause as unknown.
    `container-image` platform property; actions run in the pool's **runner**
    container image. Call `list_rbe_workers` or `get_rbe_worker` to read
    `runnerImage` and `imagePlatformPinning` (do not guess the runner from the
-   mixed `list_worker_pools.images` array). Compare the runner OS/glibc floor
+   mixed `list_worker_pools.images` array). For a pool only its operator may
+   see in full, `concurrency` is null and resources, autoscaling, placement and
+   build directory are left out: withheld, not zero or unset. Compare the runner OS/glibc floor
    against the required symbol (see the glibc table in `references/REFERENCE.md`).
    Because worker tools are current snapshots, confirm for older invocations
    whether the image changed since the build.
