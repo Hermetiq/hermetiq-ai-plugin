@@ -21,18 +21,24 @@
   outcome, not specifically a missing compatible worker. That diagnosis also requires zero
   remote executions, matching failure-message evidence, and the requested platform.
   Aggregated trend tools take the same values in a `statuses` array, and
-  `list_filter_values(field="status")` returns this static vocabulary. Do not construct
-  protobuf filter or aggregation objects.
-- **Server Prompts Catalog:** The MCP server exposes 19 capability-gated workflow prompts
+  `list_filter_values(field="status")` returns this static vocabulary. Aggregated trend
+  tools also filter by `repository`, `branch`, `commands`, and the CI fields (`ciProvider`,
+  `ciPipeline`, `ciWorkflow`, `ciJobName`, `ciStepKey`; a build without CI context never
+  matches a CI filter). They accept no `pattern` or `users`: filter builds by those with
+  `list_invocations`. Do not construct protobuf filter or aggregation objects.
+- **Server Prompts Catalog:** The MCP server exposes 21 capability-gated workflow prompts
   (`prompts/get` renders instructions; it does not execute tool calls):
   - `invocation_id`: `analyze_invocation`, `debug_cache_misses`, `explain_change_impact`,
     `investigate_failure`, `test_failures`
   - Optional `invocation_id` + `lookback`: `diagnose_exec_environment`
   - Optional `invocation_id` + `time_range`: `infra_health`
   - `time_range`: `cost_analysis`
-  - `lookback`, `repository`, `command`, `pattern`, `branch`, `user`: `cache_trends`,
+  - `lookback`, `repository`, `command`, `branch`: `cache_trends`,
     `compare_periods`, `find_slow_builds`, `project_health`, `rbe_optimization`, `rbe_trends`,
     `weekly_trends_report` (`profile_trends` also accepts `status`)
+  - Required `target_label` plus `lookback`, `repository`, `command`, `branch`, and optional
+    `target_kind`, `observed_metrics`, `bazel_tags_include`, `bazel_tags_exclude`:
+    `investigate_test_duration_regression`, `investigate_test_performance`
   - `store` + `time_range`: `analyze_storage_config`
   - `store` + `lookback`: `storage_optimization`
   - `directory`: `setup_hermetiq_bazel`
@@ -43,7 +49,8 @@
   under `data.profile.insights`, without loading the full invocation payload.
 - `get_profile_trends` is project/time-window scoped. Use `lookback` (`"3d"`, `"7d"`, `"15d"`,
   or `"30d"`) and low-cardinality filters. Leave `forceRaw=false` for broad dashboards; use
-  `forceRaw=true` only for narrow exact/debug reads.
+  `forceRaw=true` only for narrow exact/debug reads. `forceRaw=true` requires a nonempty
+  `repository` or `branch` filter.
 - `list_filter_values` is the only public filter-discovery facade. It intentionally excludes
   high-cardinality pattern type-ahead; do not synthesize an internal lookup tool.
   `field="status"` returns lowercase `values[]`, `fieldName="status"`, and
@@ -53,6 +60,9 @@
   interpreted as facets of the requested time window.
 - Prefer stable aggregation tools (`analyze_remote_execution`, `get_remote_action_trends`) for
   transfer and timing bottlenecks before drilling into individual `find_remote_actions` records.
+  `group_remote_actions` groups one invocation's remote actions by target and mnemonic before
+  individual rows are requested; its `distinctWorkers` counts worker nodes, not pods, so read
+  `workerPod` from `find_remote_actions` to see which pods ran the actions.
 - `find_actions` reads the Bazel-reported action stream, which in practice records only
   failures, so `result="success"` legitimately returns 0 rows on a build that executed
   thousands of actions. Use `find_remote_actions` for successful remote executions.
@@ -85,7 +95,8 @@ Key build-level tools:
 - `get_build` / `get_build_details` — one logical build and its attempts
 - `summarize_build_history` — summary counts over a build universe
 - `get_build_timeseries` — build-level counts over time
-- `get_build_target_summary` / `analyze_build_targets` — build-scoped target analytics
+- `get_build_target_summary` / `analyze_build_targets` — build-scoped target counts and
+  measured test time (not target critical-path time or remote execution cost)
 
 ### Invocation (Attempt)
 One per `bazel build|test|run|query` command execution. Use invocation-level tools when a
@@ -242,6 +253,8 @@ Key fields:
 - **Resource usage** (POSIX):
   - `resourceUsage.userTimeNanos` / `resourceUsage.systemTimeNanos` — CPU time consumed
   - `resourceUsage.blockInputOperations` / `resourceUsage.blockOutputOperations` — I/O operations
+  - `resourceUsage` covers the action's own processes, not containers or services it starts
+    through a daemon
 - `cost` — Normalized execution cost for this action
 - `workerNode` / `workerPod` — Which worker handled this action
 - `cachedResult` — Whether the result came from the remote Action Cache
@@ -376,6 +389,10 @@ Profile bottleneck glossary:
   reports that same window. It returns no window total; take the window's build count from
   `summarize_build_history`'s `totalBuildCount` after checking that the two windows align.
 - `get_build_timeseries` — build counts bucketed by time with build-level status rollups.
+  `comparisonPeriods` supplies server-computed earlier and later halves of the window, with
+  inclusive `startTime` and exclusive `endTime` to copy into `list_invocations`. Its
+  `available` flag describes valid boundaries only, not data coverage, and outcome buckets
+  can straddle the split, so do not sum them into period counts.
 - These tools expose bounded filters directly and keep aggregation semantics server-owned.
 
 ### CacheEventAgg (per-invocation)
@@ -402,7 +419,9 @@ remains a percentage from 0 to 100 because the unit is explicit in its field nam
   `includeMnemonicDayHeatmap=true`**: it is the largest part of this payload and is capped at
   200 cells. When omitted the response says so in `data.note` and names it in
   `truncatedFields` — its absence is not "no per-mnemonic data".
-- `data.topMissTargets` — Targets with most misses over the period
+- `data.topMissTargets` — Targets with most misses over the period. It has its own time
+  budget on very busy projects: when `unavailableFields` includes `$.topMissTargets` it was
+  not measured, which is not the same as no missed targets
 
 ### RemoteExecutionAnalytics (per-invocation)
 Fields below are under `data` and use proto-JSON camelCase:
@@ -431,18 +450,38 @@ Fields below are under `data` and use proto-JSON camelCase:
 - `data.fleetUtilization` — Daily unique workers, churn (new versus returning), average actions/worker
 
 ### TargetTrends (cross-build, time-windowed)
-- `summary` — total target runs, distinct targets, distinct invocations, success/failure counts,
-  and total/average duration.
-- `targets` — paginated per-target rows with kind, run count, invocation count, success/failure
-  counts, total duration, and min/average/max duration.
-- `get_target_trend_detail` — daily duration buckets and recent invocations for one target row.
-- Use this when build duration or failures appear concentrated in a few targets, or when users
-  ask which targets are getting slower over time.
+`get_target_trends` ranks target labels by `totalTestTime`. It measures test time, not target
+build duration: `TestSummary` time counts only when a test executed and its timing is positive.
+- `summary` — `totalTargetRuns`, `distinctTargets`, success/failure counts, `executedRuns`,
+  `cachedRuns`, `timedRuns`, `totalTestTime`, and `avgTestTime`.
+- `targets` — paginated per-target rows with kind, run and invocation counts, success/failure
+  counts, `executedRuns`, `cachedRuns`, `timedRuns`, `totalTestTime`, and
+  `minTestTime`/`avgTestTime`/`maxTestTime`.
+- `timedRuns` is the denominator for `avgTestTime`. Fully cached tests contribute counts, not
+  time; non-test targets and absent or zero timing are not measured, never zero time. A partly
+  cached sharded test counts as executed and its time includes cached shards' recorded time.
+- Test cache hit rate is `cachedRuns / (executedRuns + cachedRuns)`; an empty denominator is
+  not measured.
+- `testsOnly=true` keeps only targets with recorded test results. `bazelTags` (`include`,
+  `exclude`) filters exact Bazel test tags: included tags are OR, exclusions win, and
+  unavailable tags match no active filter.
+- Success and failure counts describe the target build phase, not test verdicts. Read
+  `unavailableFields` before interpreting an empty result or an absent summary field.
+- `get_target_trend_detail` — daily test-time buckets and recent invocations for one target
+  row, each with the build's `branch`, `commitSha`, and `pullRequestNumber` when recorded.
+- `analyze_build_targets` (one build) returns `testTimeStats`, `testSizeDistribution`,
+  `topTestsByTestTime`, and `recoveredTargets` with the same test-time rules.
+- `list_targets` and `get_invocation` target rows carry test time with `testExecuted` and
+  `testCached`; both false means not measured. No tool reports target configuration-to-completion
+  duration.
+- Use this when test time or failures appear concentrated in a few targets, or when users
+  ask which tests are getting slower over time.
 
 ### ProfileTrends (cross-build, time-windowed)
 Use `get_profile_trends` for Bazel JSON trace profile questions across a project or filtered build
-set. The public request supports `lookback`, `pattern`, `repository`, `branch`, `commands`,
-`users`, `statuses`, and `forceRaw`.
+set. The public request supports `lookback`, `repository`, `branch`, `commands`,
+`statuses`, the CI filters, and `forceRaw` (which requires a nonempty `repository` or
+`branch` filter).
 
 Response fields are under `data` and use proto-JSON camelCase:
 - `summary.buildsWithProfile` / `summary.totalBuilds` — profile coverage using the
@@ -503,20 +542,29 @@ Profile trend workflow:
   `coreMetrics.failed` counts finished invocations with a recorded nonzero exit code
   (including `interrupted`), excluding `unknown` and `in_progress`, so for scopes without
   unfinished rows `passed + failed + unknown = totalInvocations` (`totalBuilds` is a
-  compatibility alias). `patternDistribution` counts each requested target pattern per build
-  and can sum past `totalInvocations`.
+  compatibility alias).
 - **Weekly or window regression workflow:**
   1. Quantify period-over-period changes with `summarize_project_trends(lookback="7d")` and
      `find_slow_invocations(lookback="7d")` (for workload- and action-band-matched median shifts).
   2. Locate the inflection point with `get_build_timeseries` or `summarize_invocation_timeseries`.
   3. Check whether cache hit rate (`get_cache_trends`), remote phase/queue time
-     (`get_remote_action_trends`), profile phases (`get_profile_trends`), or target durations
+     (`get_remote_action_trends`), profile phases (`get_profile_trends`), or test time
      (`get_target_trends`) moved.
   4. Compare a fast baseline invocation before the regression with a slow candidate invocation
      after it using `compare_build_configurations` and the Slow Invocation Flow.
 - `get_test_trends.cacheHitRate` and `failureRate` use percentages (0–100).
   `failureRateChange` is a percentage-point difference. Use `cacheableRunCount`
   as the cache-hit denominator; absent comparisons are unavailable, not zero.
+  `durationRegressions` compares the mean duration of fresh runs before and after the
+  window's midpoint, needs at least 5 runs on each side, and leaves cached results out.
+  `bazelTags` filters exact target tags and `includeTagGroups=true` returns up to 20
+  overlapping tag groups that must not be summed. Without build filters, tag filters or tag
+  groups the answer comes from hourly totals of finished builds: counts and sums are exact,
+  p50 and p95 are estimates within about 5%, and `effectiveWindow.complete=false` marks a
+  shortened window.
+- `get_test_timing` takes `includeCacheComparison=true` only with phase `total`.
+  `cacheComparison.cachedBucket` holds durations recorded in reused test results, not cache
+  retrieval latency or time saved.
 - `get_remote_action_timing` requires an exact case-sensitive mnemonic and
   supported phase. Discover mnemonic spellings with `get_remote_action_trends`;
   no matching timing rows is not evidence of zero queue or execution time.
@@ -731,9 +779,10 @@ rather than recomputing them. A `device_size_unknown` entry needs the actual raw
 before calculation; an `invalid` entry identifies a layout bb-storage rejects. Missing geometry is
 not zero capacity.
 
-**Configuration schemas**: a configuration whose CAS has `chunkStorage` / `chunkMappingStorage`,
-or that sets `contentAddressableStorageServer`, uses the CDC schema (Buildbarn chart 0.10.0+);
-otherwise it is pre-CDC (chart 0.9.x). The CDC schema nests the key-location map
+**Configuration schemas**: Buildbarn configurations use the `cdc` schema. bb-browser has no
+CDC release, so its configuration uses `pre_cdc`; a field only `pre_cdc` defines is valid in
+bb-browser's configuration alone. With `schema` omitted, the schema tools try `cdc` first and
+then `pre_cdc`. The CDC schema nests the key-location map
 (`keyLocationMap { inMemory | onBlockDevice, maximumGetAttempts, maximumPutAttempts }`), renames
 `browserUrl` to `portalUrl` (scheduler: `deprecatedPortalUrl`) and `adminHttpServers` /
 `adminRoutePrefix` to `deprecated*`, and removes the old `dataIntegrityValidationCache`.

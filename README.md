@@ -392,6 +392,7 @@ Repository tooling, relative to the repository root:
 | [`scripts/testdata/server-mcp-catalog.provenance.json`](scripts/testdata/server-mcp-catalog.provenance.json) | Fixture source revision and checksum |
 | [`scripts/validate-mcp-catalog.py`](scripts/validate-mcp-catalog.py) | Catalog-to-skill drift validator |
 | [`scripts/sync-mcp-catalog.py`](scripts/sync-mcp-catalog.py) | Refresh both catalog snapshots from the server fixture |
+| [`scripts/diff-live-mcp-catalog.py`](scripts/diff-live-mcp-catalog.py) | Compare a live server's tool, prompt and resource lists with a catalog export |
 | [`scripts/build-release-zip.sh`](scripts/build-release-zip.sh) | Build skill-only release archives, excluding development evals |
 
 ## Release versioning
@@ -465,6 +466,34 @@ python3 scripts/validate-mcp-catalog.py \
 CI verifies that checksum and matches the source and revision to the compact
 catalog. Release maintainers must also confirm that the supplied export and
 revision match the intended server release.
+
+### Compare a live server with the catalog (maintainers)
+
+A catalog export describes a source revision, not what a deployed server
+serves. To confirm a running server matches it, save the results of the
+server's `tools/list`, `prompts/list`, `resources/list` and
+`resources/templates/list` calls from any MCP client as one JSON object with
+the keys `tools`, `prompts`, `resources` and `resource_templates`. Then compare
+that file with the export field by field:
+
+```bash
+python3 scripts/diff-live-mcp-catalog.py \
+  --live-catalog /path/to/live-mcp-lists.json \
+  --server-catalog /path/to/exported-mcp-catalog.json
+```
+
+The command compares every description, input schema, output schema and
+annotation, names each field that differs, and exits non-zero on any
+difference. Take the live lists from a fresh connection: a long-running client
+session can keep the tool list it read when it started.
+
+- To compare with the bundled fixture instead of the original export, expand
+  the fixture as shown above and add `--neutral-ci-examples`, which applies the
+  sync command's neutral CI examples to the live lists first.
+- A server can list tools that its catalog export leaves out. They are
+  reported but not compared unless `--server-source` names the server source
+  file that registers them; each one's name, description and parameter
+  descriptions must then appear in that file.
 
 ### Run the live canary suite (maintainers)
 

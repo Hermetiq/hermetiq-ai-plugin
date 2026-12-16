@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "Hermetiq MCP server catalog",
-  "sourceRevision": "c6515234d16a05ee7266bfe97fe760896f9a03b7",
+  "sourceRevision": "3e17219fc41171ff8cf75683c9026249fe3f992a",
   "server": "hermetiq-mcp-v2",
   "serverVersion": "0.19.0",
   "tools": [
@@ -9,6 +9,7 @@
     "analyze_buildbarn_storage",
     "analyze_config_map_yaml",
     "analyze_remote_execution",
+    "apply_size_class_training",
     "compare_build_configurations",
     "describe_buildbarn_config_type",
     "diff_config_set_commits",
@@ -34,6 +35,7 @@
     "get_buildbarn_status",
     "get_cache_trends",
     "get_change_impact",
+    "get_change_impact_trends",
     "get_config_set",
     "get_config_set_history",
     "get_cost_summary",
@@ -102,6 +104,8 @@
       "find_slow_builds",
       "infra_health",
       "investigate_failure",
+      "investigate_test_duration_regression",
+      "investigate_test_performance",
       "profile_trends",
       "project_health",
       "rbe_optimization",
@@ -117,6 +121,10 @@
       "buildbarn://protos/{service}/schema",
       "jsonnet://spec/language-reference"
     ],
-    "externalMcpTools": []
+    "externalMcpTools": [
+      "analyze_rbe_trends",
+      "get_barn_owl_investigation",
+      "list_barn_owl_investigations"
+    ]
   }
 }

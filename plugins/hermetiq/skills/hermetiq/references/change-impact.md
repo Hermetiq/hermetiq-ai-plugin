@@ -1,7 +1,7 @@
 # Change impact
 
 Reference topic for the Hermetiq plugin skill: what a change-impact snapshot
-is, the four read-only tools that read it, the intent map, when to delegate
+is, the five read-only tools that read it, the intent map, when to delegate
 to Barn Owl, and the CI setup that produces the snapshots.
 
 ## What a snapshot is
@@ -13,7 +13,7 @@ invocation to the pair. Hermetiq computes the impacted targets, their
 dependency and package distances, the root-cause explanation of each impacted
 target, and the coverage join against the invocation's own BEP targets and
 tests. The impacted set CI computed with its live Bazel is the authoritative
-one for that invocation (`impactSource: ci`); a set the server computed from
+one for that change key (`impactSource: ci`); a set the server computed from
 the pair alone is `impactSource: server`, and a changed module graph
 under-approximates it.
 
@@ -26,18 +26,22 @@ server without it, and so is the `explain_change_impact` prompt.
 
 | Tool | Call it for | Read |
 | --- | --- | --- |
-| `get_change_impact(invocationId)` | every change-impact question, first | `snapshot.available` before anything else; `counts`; `coverage.invocation` and `coverage.build`, each with its own verdict (`covered`, `gap`, `not_assessable`, `no_tests_impacted`) and at most 25 nearest `gapTargets`; `distanceHistogram`; `directChanges` |
-| `find_impacted_targets(invocationId, ...)` | the list behind a count: `testsOnly=true, coverage=not_executed` for the selective-testing gap, `coverage=failed` for failed impacted targets, `impact=direct` for the changes themselves, `maxPackageDistance` or `maxTargetDistance` for the nearest | rows ordered by target distance, package distance, label; `hasMore` and `nextOffset` |
+| `get_change_impact(invocationId)` | an invocation-level impact question, first | `snapshot.available` before anything else; `counts`; `coverage.invocation` and `coverage.build`, each with its own verdict (`covered`, `gap`, `build_failed`, `not_assessable`, `no_tests_impacted`), split non-execution counts and at most 25 nearest `gapTargets`; `distanceHistogram` (at most 16 buckets); the first 10 `directChanges`; `cacheMisses` |
+| `find_impacted_targets(invocationId, ...)` | the list behind a count: `testsOnly=true, coverage=not_executed` to inspect not_run, blocked, excluded and unknown reasons, `coverage=failed` for failed impacted targets, `impact=direct` for the changes themselves, `maxPackageDistance` or `maxTargetDistance` for the nearest | rows ordered by target distance, package distance, label, each with `notExecutedReason` when a test did not run; `totalCount`, `hasMore` and `nextOffset` (20 rows by default, at most 100) |
 | `explain_target_impact(invocationId, target)` | one target: the one the user named, or a failed impacted one | `rootCauses` with a `path` from the root cause down to the target; `rootCauseTotal` beside the rows, `truncated`, `searchBounded`; `removed` |
 | `find_unexplained_cache_misses(invocationId)` | cache misses on targets the change did not touch: hermeticity leaks; call it when `get_change_impact` reports `cacheMisses.notImpactedChanged` above 0 | `classCounts`; only individually verified `leak` misses are findings (the previous hit ran at this change's base or head tree with matching snapshot fingerprint and captured build configuration); `unverified` includes unmatched or unchecked baselines; `baselineChecksTruncated` marks unchecked candidates due to the 25-miss budget or concurrent updates; miss totals come from the cache rollups, and misses counted there but not kept as individual events come back as `NOT_RECORDED` groups classed `not_assessable`, with no rows in `find_cache_events`; `complete` remains false without a cache-ingestion barrier, including after the invocation finishes (`cache_ingestion_unknown`) |
+| `get_change_impact_trends(lookback, sections, ...)` | where uncached test time went across the project's CI invocations bound to change impact: recoverable opportunities, required-test hot spots, full-run rules and suspected unrelated failures | `summary` always (`boundInvocations`, `computedInvocations`, `time`, non-execution and failure counts) and daily `buckets`; `sections` adds `outsideTests` and `insideTests` rankings with `outsideRanking` / `insideRanking` coverage, `fullRunRules` and `outsideFailures`. `limit` caps every ranked list (20 by default, at most 100); read `truncatedFields` and `unavailableFields`. |
 
 When `get_change_impact` fails with `no_snapshot`, or `snapshot.available` is
 false, stop. `pending_snapshots` and `computing` mean the pair is still
 arriving or being compared: say when to retry. `no_snapshot`, `config_mismatch`
 and `failed` are CI setup gaps: give the setup below (on Hermetiq Cloud,
 `get_hermetiq_setup` returns it as the `changeImpact` block). Never infer
-impact from the targets the invocation built or tested, and do not call the
-other change-impact tools for that invocation.
+impact from the targets the invocation built or tested, and do not call its
+target-list, explain or miss tools. `get_change_impact_trends` is a separate,
+project-wide scope that takes no invocation: it errors with `not_configured`
+when the project has no change-impact setup, which is a CI setup step and not
+a measured zero.
 
 Readings that are expected, not contradictions:
 
@@ -59,6 +63,83 @@ Readings that are expected, not contradictions:
 - `coverage.build` unions the executed tests of every invocation of the build
   that shares the snapshot pair (`invocationIds` names them), so a test one
   lane skipped but another ran counts as covered there only.
+- `covered` means every impacted test in the lane's selection ran. Impacted
+  tests outside that selection did not run and are counted in
+  `impactedTestsExcluded`, so say covered for the selection, not for the change.
+- `cacheMisses.notImpactedExternal` counts misses on external repository
+  targets. The dependency graph models an external repository as a whole, so
+  they are not assessable: misses outside the change's dependency graph are
+  `notImpacted` minus `notImpactedExternal`. Zero misses means none observed,
+  not complete cache ingestion.
+- `snapshot.baseCommit` and `headCommit` name the commit that last uploaded
+  each tree's snapshot. Snapshots are keyed by git tree, so either can be
+  another commit with the same content (a squash merge, a merge-queue commit).
+- `distanceHistogram` leaves out `counts.unattributedIndirect`, whose zero
+  distance is not measured.
+
+## Reading coverage
+
+The canonical impacted set is selected once per project, base tree, head tree
+and configuration. A CI-computed set outranks the server fallback; conflicting
+sets are never unioned. Each invocation still has its own test inventory.
+`not_run` is a selection gap, `blocked` is a build failure, `excluded` is an
+intentional lane exclusion, and `unknown` cannot establish coverage. The old
+not-executed counter includes all four; absent split counters are unmeasured.
+Barn Owl keeps `failed_impacted` above `build_failed` while the coverage verdict
+itself remains about which impacted tests ran.
+
+Use **outside the change's dependency graph**, never "could not be affected"
+or "safe to skip". A failed inside test is **failed inside the change**, never
+"caused by the change". A test that failed outside the impact is a **suspected
+unrelated failure**, never proof that it is flaky.
+
+## Reading the trends
+
+`get_change_impact_trends` covers CI invocations bound to change impact over
+`lookback` `3d`, `7d` (default), `15d` or `30d`. It filters by `repository`,
+`branch`, `commands`, `statuses` and the CI fields (`ciProvider`, `ciPipeline`,
+`ciWorkflow`, `ciJobName`, `ciStepKey`); it has no target-pattern or label
+filter. Without `sections` it returns the summary and daily buckets only.
+Request `outside_tests`, `inside_tests`, `full_run_rules` or `outside_failures`
+only when the question needs them: each scans per-test findings.
+
+- Compare `summary.computedInvocations` with `boundInvocations`. Invocations
+  not computed yet are left out of every figure, never counted as zero, and
+  `summary.time` is absent when nothing is computed.
+- Time is uncached test time in milliseconds, split four ways: `insideMs` for
+  tests the change's dependency graph reaches, and three outside figures by
+  the change's policy. `outsideRecoverableMs` ran under a selectable policy,
+  `outsideFullRunRuleMs` is the cost of a full-run rule and is not waste, and
+  `outsideUnknownPolicyMs` has no known policy. Never add the three together.
+  `testsTimeIncomplete` counts tests whose time is a lower bound.
+- `insideTestsNotRun` is the selection gap; `insideTestsBlocked`,
+  `insideTestsExcluded` and `insideTestsUnknown` are not gaps.
+- `outsideFailuresSuspected` counts outside failures on selectable changes and
+  `outsideFailuresWeak` the rest. Invocations with mass failures are excluded
+  and counted in `massFailureInvocations`.
+- `outsideTests` and `insideTests` rows carry `label`, the four-way `time`,
+  `uncachedAttempts`, `invocations` and `failures`. Each ranking's
+  `rankedShare` is the side's time kept in findings before the response limit,
+  so it describes `durationFloorMs` and per-invocation cap coverage
+  (`truncatedInvocations`), not the share explained by the rows returned.
+- `fullRunRules` rows carry `rule` (a global path pattern, `module graph
+  changed` or `seed files changed`), `invocations` and `outsideUncachedMs`. An
+  invocation forced by several rules counts under each, so do not sum them.
+- `outsideFailures` rows carry `label`, `failures`, `suspected`, `weak`,
+  `uncachedMs`, `lastSeen` and at most three `exampleInvocationIds`.
+- No cost, priced time or worker time is returned. Rank and compare by time;
+  counts are supporting context.
+
+## Reading unexplained cache misses
+
+`find_unexplained_cache_misses` groups misses by target, mnemonic, miss reason,
+class and previous-hit baseline. Each group carries `misses`, and for checked
+groups `previousHitInvocationId`, `previousHitTree` and `exampleActionDigest`.
+Groups come leaks first, then unverified, pending, cold and not assessable,
+each by descending misses; no execution time or cost is returned. A changed
+action key alone is not a proven leak. Preserve pending, cold, unverified and
+not-assessable distinctions, and do not read zero leaks as a final clean
+result while `complete` is false.
 
 ## Intent map
 
@@ -70,6 +151,11 @@ Readings that are expected, not contradictions:
 | "Which impacted targets are closest to the change?" | `find_impacted_targets(maxPackageDistance=N)` or `maxTargetDistance`; the rows are already ordered by distance |
 | "Which impacted targets failed, and why?" | `find_impacted_targets(coverage=failed)`, then `explain_target_impact` for up to three of them |
 | "Why did unchanged targets miss the cache?" / "Do we have a hermeticity leak?" | `get_change_impact`, then `find_unexplained_cache_misses`; for each `leak` group, `find_cache_events(target=..., hit=miss, includeMissAnalysis=true)` names the part of the action key that moved (environment, command, inputs) |
+| "Which expensive tests could selective CI skip?" | `get_change_impact_trends(lookback="7d", sections=["outside_tests"])`; report recoverable time separately from full-run-rule and unknown-policy time, with `outsideRanking` coverage; outside does not mean safe to skip |
+| "Which tests do real changes keep triggering?" | `get_change_impact_trends(sections=["inside_tests"])`; these are required tests, so they are speed-up candidates, not skip candidates |
+| "What do our full-run rules cost?" | `get_change_impact_trends(sections=["full_run_rules"])`; the time is the price of the rule, not waste |
+| "Which failures are probably unrelated?" | `get_change_impact_trends(sections=["outside_failures"])`; report `suspected` separately from `weak`, with the example invocations, without attributing causation or calling the test flaky |
+| "Did this PR run the tests it affects?" | `list_invocations(ciPullRequestNumber="...")` to find the pull request's invocations, then `get_change_impact` on the one in question and read both coverage verdicts; no tool reports on a whole pull request |
 | "Set up change impact for my CI" | on Hermetiq Cloud, `get_hermetiq_setup` and its `changeImpact` block; otherwise the setup below |
 
 ## Delegation rule
@@ -81,6 +167,10 @@ ask again next week. The record is durable, replays exactly, and needs no
 model. Stay local with the read-only tools for a single target, a one-off
 lookup, or exploration that will not outlive the conversation. Expect and
 retry the one-active-turn and cooldown responses a delegated run can return.
+Read a saved record later with `get_barn_owl_investigation` and its `id`;
+`list_barn_owl_investigations` finds the `id` after a disconnect. Once
+`payloadAvailable` is false the verdict has expired and only the record's
+identity remains.
 
 ## CI setup
 
