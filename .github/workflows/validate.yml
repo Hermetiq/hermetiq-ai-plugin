@@ -32,5 +32,6 @@ jobs:
           python3 -m unittest
           scripts/test_validate_mcp_catalog.py
           scripts/test_sync_mcp_catalog.py
+          scripts/test_diff_live_mcp_catalog.py
           scripts/test_run_mcp_evals.py
           -v
