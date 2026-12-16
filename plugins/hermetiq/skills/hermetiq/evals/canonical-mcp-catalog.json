@@ -121,6 +121,10 @@
       "buildbarn://protos/{service}/schema",
       "jsonnet://spec/language-reference"
     ],
-    "externalMcpTools": []
+    "externalMcpTools": [
+      "analyze_rbe_trends",
+      "get_barn_owl_investigation",
+      "list_barn_owl_investigations"
+    ]
   }
 }

@@ -31,8 +31,9 @@ Read these when the investigation needs deeper domain detail or full playbooks:
   contracts, profile bottleneck and cache miss tables, Buildbarn architecture,
   and cache/trend playbooks.
 - `references/infrastructure-tuning.md`: Buildbarn storage, worker, scheduler,
-  and KEDA scaling metrics, verdict tables, symptom triage, storage
-  configuration audit, and remote execution environment mismatch playbook.
+  and KEDA scaling metrics, verdict tables, symptom triage, Barn Owl RBE
+  investigations, storage configuration audit, and remote execution
+  environment mismatch playbook.
 - `references/build-configuration.md`: configuration drift,
   `compare_build_configurations`, hermeticity flags, stamping, toolchain
   versioning, and the audit checklist.
@@ -262,6 +263,7 @@ feature availability:
 | Build or weekly trends / regressions | `summarize_build_history` or `summarize_project_trends` | `get_build_timeseries`, `find_slow_invocations`, `get_cache_trends`, `get_profile_trends`, `get_remote_action_trends` |
 | Profile trends / "where did time go?" | `get_profile_trends(lookback="7d")` | `get_critical_path_trends`, `get_remote_action_trends`, `get_cache_trends` |
 | Buildbarn infrastructure health | `summarize_infrastructure_health` | Stop if `no_data` or all healthy; otherwise drill into `get_scheduler_health`, `get_storage_health`, `get_worker_fleet_health`, `get_grpc_health`, `get_buildbarn_status`; see `references/infrastructure-tuning.md` |
+| A saved, shareable verdict on remote execution health, queue latency, idle workers, scale-from-zero, pool or scheduler configuration, worker memory, multi-day trends, or optimizations | The matching Barn Owl investigation tool (when listed), with a fresh `request_key` | Read `report.verdict`, `findings` and `missing`; reopen with `get_barn_owl_investigation`; see Barn Owl RBE Investigations in `references/infrastructure-tuning.md` |
 | "What Buildbarn do I have / is it up?" | `get_buildbarn_status` | `list_worker_pools`, `list_rbe_workers`, `get_buildbarn_config` (never use `kubectl`) |
 | Storage config audit or serving optimization | `analyze_buildbarn_storage` (or `get_buildbarn_config` if present); `get_storage_health` first for latency/serving questions | See Storage Tuning & Audit in `references/infrastructure-tuning.md` (`storage_optimization` / `analyze_storage_config` prompts) |
 | Cost analysis | `get_cost_summary` when listed | Stop with no calls if absent; see Cost Optimization below |
@@ -341,6 +343,10 @@ feature availability:
   - Scheduler verdicts (`stalled` = critical; `saturated`, `congested`, `tail_latency`, `scaling_lag` = degraded; `healthy`/`idle` = healthy) judge queue waits per platform, never queue depth. `scaling_lag` is degraded and does not by itself prove scale-up caused the wait.
   - A worker fleet with zero throughput is `idle` when `scheduler_queue_depth` is 0 and `stressed` when work is queued.
   - Never compare metric rows with different `aggregation` values (`peak`, `average`, `instant`, `minimum`, `derived`). Load `references/infrastructure-tuning.md` for component metric tables, KEDA `scaledObject` 10-minute aging rules, and storage audits.
+- **Barn Owl RBE investigations (when listed):** `check_rbe_health`, `diagnose_rbe_queue_latency`, `recommend_rbe_optimizations` and six sibling tools each run a fixed Barn Owl program and save an investigation record shared with the project.
+  - Use one when the result will be shared or revisited; the direct health tools answer a one-off question without leaving a record.
+  - Every call needs a `request_key`. Reuse the same key and scope only to retry a timeout; a cooldown or concurrency refusal returns `errorCode` and `retryAfterSeconds`.
+  - Quote `report.verdict` with its window, and report `missing` and `coverage` beside it. Reopen a record with `get_barn_owl_investigation`; recover an `id` with `list_barn_owl_investigations`. Load `references/infrastructure-tuning.md` for the tool table and record fields.
 - **Cost (`get_cost_summary`):** Quote the returned window, `fetchedAt`, currency, coverage, and `data.context.allocationScope`. Efficiency fields are unweighted time-step averages over the namespace scope, not pool utilization or exact idle dollar costs.
 
 ## Errors, Availability, and Mutation Safety

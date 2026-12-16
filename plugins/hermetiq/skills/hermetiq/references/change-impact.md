@@ -167,6 +167,10 @@ ask again next week. The record is durable, replays exactly, and needs no
 model. Stay local with the read-only tools for a single target, a one-off
 lookup, or exploration that will not outlive the conversation. Expect and
 retry the one-active-turn and cooldown responses a delegated run can return.
+Read a saved record later with `get_barn_owl_investigation` and its `id`;
+`list_barn_owl_investigations` finds the `id` after a disconnect. Once
+`payloadAvailable` is false the verdict has expired and only the record's
+identity remains.
 
 ## CI setup
 
