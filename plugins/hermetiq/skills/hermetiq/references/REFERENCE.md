@@ -26,10 +26,10 @@
   `ciPipeline`, `ciWorkflow`, `ciJobName`, `ciStepKey`; a build without CI context never
   matches a CI filter). They accept no `pattern` or `users`: filter builds by those with
   `list_invocations`. Do not construct protobuf filter or aggregation objects.
-- **Server Prompts Catalog:** The MCP server exposes 21 capability-gated workflow prompts
+- **Server Prompts Catalog:** The MCP server exposes 22 capability-gated workflow prompts
   (`prompts/get` renders instructions; it does not execute tool calls):
   - `invocation_id`: `analyze_invocation`, `debug_cache_misses`, `explain_change_impact`,
-    `investigate_failure`, `test_failures`
+    `find_cache_key_changes`, `investigate_failure`, `test_failures`
   - Optional `invocation_id` + `lookback`: `diagnose_exec_environment`
   - Optional `invocation_id` + `time_range`: `infra_health`
   - `time_range`: `cost_analysis`
