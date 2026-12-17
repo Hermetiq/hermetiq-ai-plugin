@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "Hermetiq MCP server catalog",
-  "sourceRevision": "3e17219fc41171ff8cf75683c9026249fe3f992a",
+  "sourceRevision": "99b9c9d0930b42cadd621f09b9dc91fcaa77a4a1",
   "server": "hermetiq-mcp-v2",
   "serverVersion": "0.19.0",
   "tools": [
@@ -101,6 +101,7 @@
       "debug_cache_misses",
       "diagnose_exec_environment",
       "explain_change_impact",
+      "find_cache_key_changes",
       "find_slow_builds",
       "infra_health",
       "investigate_failure",
