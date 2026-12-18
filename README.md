@@ -2,13 +2,18 @@
 
 Give your AI agent Bazel expertise backed by real build data from [Hermetiq](https://hermetiq.com).
 
-The Claude Code plugin bundles a connection to the Hermetiq MCP server and three skills:
+The Claude Code plugin bundles a connection to the Hermetiq MCP server and the
+**[`hermetiq`](plugins/hermetiq/skills/hermetiq/SKILL.md)** skill, which analyzes
+build performance, cache misses, failures, and Buildbarn infrastructure using
+your project's telemetry.
 
-- **[`hermetiq`](plugins/hermetiq/skills/hermetiq/SKILL.md)** analyzes build performance, cache misses, failures, and Buildbarn infrastructure using your project's telemetry.
-- **[`on-prem-gke-install`](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md)** guides Hermetiq and Buildbarn installation on GKE, including Helm chart testing, Auth0 or Entra ID setup, and installation troubleshooting.
-- **[`on-prem-eks-install`](plugins/hermetiq/skills/on-prem-eks-install/SKILL.md)** guides Hermetiq and Buildbarn installation on Amazon EKS: cluster prerequisites, the Gateway behind a Network Load Balancer, storage high availability, and installation troubleshooting.
+Installing Hermetiq yourself? The GKE and Amazon EKS install skills live with the
+Helm charts in [Hermetiq/hermetiq-k8s](https://github.com/Hermetiq/hermetiq-k8s), in
+[`.claude/skills/`](https://github.com/Hermetiq/hermetiq-k8s/tree/main/.claude/skills), so they match the charts and
+docs you install from. Claude Code loads them when you run it in a clone of that
+repository.
 
-Claude Desktop chat and Codex can use the same skills through the manual setup below.
+Claude Desktop chat and Codex can use the same skill through the manual setup below.
 
 [Claude Code](#install-in-claude-code) · [Claude Desktop chat](#install-in-claude-desktop-chat) · [Codex](#manual-setup-in-codex) · [Upgrading](#upgrade-to-the-latest-version) · [Usage](#usage) · [Developer validation](#developer-validation)
 
@@ -53,15 +58,12 @@ needs metrics; live configuration inspection needs Kubernetes access from the
 server. Cost analysis is available only on deployments exposing the Cloud/OpenCost
 capability. The skill reports unavailable tools or missing telemetry explicitly.
 
-### GKE installation
+### Self-hosted installation
 
-The installation skill needs access to the [Hermetiq Helm chart repository](https://github.com/Hermetiq/hermetiq-k8s),
-Git, Helm, and authenticated `kubectl`/Google Cloud tooling with the permissions
-needed for your target cluster. Prepare deployment-specific namespace, domain/DNS,
-database, and Auth0 settings using that repository's installation guide. A new
-installation does not need an existing project with build telemetry. See the
-[installation skill](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md) for
-released-chart and unreleased-PR workflows.
+The GKE and Amazon EKS install skills are in the
+[Hermetiq Helm chart repository](https://github.com/Hermetiq/hermetiq-k8s) under `.claude/skills/`, beside
+the installation guide they follow. A new installation does not need an
+existing project with build telemetry.
 
 ## Install in Claude Code
 
@@ -91,15 +93,14 @@ sign-in prompts.
 
 The Cloud analytics bundle for the Claude Directory is in
 [`marketplace/claude-cloud`](marketplace/claude-cloud). It includes one build
-analysis skill and the OAuth MCP connection, with no GKE installer or local
-execution workflow. Its directory listing is pending submission and approval.
-The repository marketplace installation above continues to include both skills.
+analysis skill and the OAuth MCP connection, with no local execution workflow.
+Its directory listing is pending submission and approval.
 
 ### Self-hosted / on-prem
 
 The `hermetiq` plugin connects to Hermetiq Cloud (`https://mcp.cloud-usc1.hermetiq.io`).
 For a self-hosted deployment, install `hermetiq-self-hosted` instead. It ships the
-same skills without the Cloud MCP server:
+same skill without the Cloud MCP server:
 
 ```text
 /plugin marketplace add Hermetiq/hermetiq-ai-plugin
@@ -116,7 +117,7 @@ claude mcp add --transport http --scope user hermetiq https://mcp.hermetiq.your-
 Copy your deployment's **exact** MCP resource URL, including its path and any
 trailing slash. In the Auth0 setup covered by the installation skill, it must
 match the API identifier/audience, `api.mcpResourceUrl`, and protected-resource
-metadata byte for byte. See the [on-prem authentication guidance](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md#5-identity-provider-setup).
+metadata byte for byte. See the [Auth0 setup runbook](https://github.com/Hermetiq/hermetiq-k8s/blob/main/docs/mcp-auth0-runbook.md).
 Sign in through `/mcp`. See [Claude Code's MCP setup documentation](https://code.claude.com/docs/en/mcp)
 for other configuration scopes.
 
@@ -165,8 +166,6 @@ For a new checkout:
 git clone https://github.com/Hermetiq/hermetiq-ai-plugin
 cd hermetiq-ai-plugin/plugins/hermetiq/skills
 zip -r -FS hermetiq.zip hermetiq/
-zip -r -FS on-prem-gke-install.zip on-prem-gke-install/
-zip -r -FS on-prem-eks-install.zip on-prem-eks-install/
 ```
 
 Each ZIP must contain its skill folder: for example, `hermetiq.zip` contains
@@ -177,9 +176,7 @@ In Claude Desktop:
 
 1. Go to **Customize > Skills**.
 2. Click **+** > **Create skill** > **Upload a skill**.
-3. Upload `hermetiq.zip` and enable it. Upload and enable
-   `on-prem-gke-install.zip` or `on-prem-eks-install.zip` as well if you want
-   GKE or EKS installation guidance.
+3. Upload `hermetiq.zip` and enable it.
 
 Ask to use the skills by name, for example, "Use the hermetiq skill to analyze my
 latest build." The `/hermetiq:hermetiq` namespace applies to the Claude Code
@@ -220,8 +217,6 @@ git clone https://github.com/Hermetiq/hermetiq-ai-plugin
 cd hermetiq-ai-plugin
 mkdir -p ~/.agents/skills
 cp -R plugins/hermetiq/skills/hermetiq ~/.agents/skills/
-cp -R plugins/hermetiq/skills/on-prem-gke-install ~/.agents/skills/
-cp -R plugins/hermetiq/skills/on-prem-eks-install ~/.agents/skills/
 ```
 
 `~/.agents/skills` is the current documented user skill location. Earlier versions
@@ -239,7 +234,6 @@ Ask naturally or name the skill:
 ```text
 Use the hermetiq skill to analyze my latest build
 Why is remote execution queue time high this week?
-Use the on-prem-gke-install skill to plan a GKE test installation
 ```
 
 ## Upgrade to the latest version
@@ -289,8 +283,6 @@ and enable the updated skills.
 
 ```bash
 rsync -a --delete plugins/hermetiq/skills/hermetiq/ ~/.agents/skills/hermetiq/
-rsync -a --delete plugins/hermetiq/skills/on-prem-gke-install/ ~/.agents/skills/on-prem-gke-install/
-rsync -a --delete plugins/hermetiq/skills/on-prem-eks-install/ ~/.agents/skills/on-prem-eks-install/
 ```
 
 If your existing installation uses `~/.codex/skills`, substitute that destination
@@ -301,14 +293,13 @@ Restart Codex if the updated skills do not appear.
 ## Usage
 
 The agent can select the relevant skill for build performance, build/test
-failures, infrastructure questions, or GKE installation. To select a skill
+failures, or infrastructure questions. To select a skill
 explicitly in a Claude Code marketplace installation, use its plugin namespace:
 
 ```text
 /hermetiq:hermetiq analyze my latest build
 /hermetiq:hermetiq why did my remote actions fail with GLIBC errors?
 /hermetiq:hermetiq compare this week's builds to last week
-/hermetiq:on-prem-gke-install help me install Hermetiq in a new GKE test namespace
 ```
 
 Or ask naturally:
@@ -381,20 +372,6 @@ Build-analysis skill files, relative to [`plugins/hermetiq/skills/hermetiq/`](pl
 | [`references/change-impact.md`](plugins/hermetiq/skills/hermetiq/references/change-impact.md) | Change-impact snapshots, tools, coverage verdicts, and CI setup |
 | [`evals/evals.json`](plugins/hermetiq/skills/hermetiq/evals/evals.json) | Behavior cases for tool selection, response contracts, availability, and mutations |
 | [`evals/canonical-mcp-catalog.json`](plugins/hermetiq/skills/hermetiq/evals/canonical-mcp-catalog.json) | Tool snapshot and prompt/resource allowlists |
-
-GKE installation skill files, relative to [`plugins/hermetiq/skills/on-prem-gke-install/`](plugins/hermetiq/skills/on-prem-gke-install/):
-
-| File | Description |
-|---|---|
-| [`SKILL.md`](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md) | GKE installation and troubleshooting workflow |
-| [`references/known-gotchas.md`](plugins/hermetiq/skills/on-prem-gke-install/references/known-gotchas.md) | GKE, Gateway API, Auth0, Entra ID, Helm, and Buildbarn installation pitfalls |
-
-EKS installation skill files, relative to [`plugins/hermetiq/skills/on-prem-eks-install/`](plugins/hermetiq/skills/on-prem-eks-install/):
-
-| File | Description |
-|---|---|
-| [`SKILL.md`](plugins/hermetiq/skills/on-prem-eks-install/SKILL.md) | EKS prerequisites, installation and troubleshooting workflow |
-| [`references/known-gotchas.md`](plugins/hermetiq/skills/on-prem-eks-install/references/known-gotchas.md) | EKS storage, load balancer, license, and Buildbarn installation pitfalls |
 
 Repository tooling, relative to the repository root:
 
