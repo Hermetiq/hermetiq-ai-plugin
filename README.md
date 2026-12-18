@@ -2,10 +2,11 @@
 
 Give your AI agent Bazel expertise backed by real build data from [Hermetiq](https://hermetiq.com).
 
-The Claude Code plugin bundles a connection to the Hermetiq MCP server and two skills:
+The Claude Code plugin bundles a connection to the Hermetiq MCP server and three skills:
 
 - **[`hermetiq`](plugins/hermetiq/skills/hermetiq/SKILL.md)** analyzes build performance, cache misses, failures, and Buildbarn infrastructure using your project's telemetry.
-- **[`on-prem-gke-install`](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md)** guides Hermetiq and Buildbarn installation on GKE, including Helm chart testing, Auth0 setup, and installation troubleshooting.
+- **[`on-prem-gke-install`](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md)** guides Hermetiq and Buildbarn installation on GKE, including Helm chart testing, Auth0 or Entra ID setup, and installation troubleshooting.
+- **[`on-prem-eks-install`](plugins/hermetiq/skills/on-prem-eks-install/SKILL.md)** guides Hermetiq and Buildbarn installation on Amazon EKS: cluster prerequisites, the Gateway behind a Network Load Balancer, storage high availability, and installation troubleshooting.
 
 Claude Desktop chat and Codex can use the same skills through the manual setup below.
 
@@ -115,7 +116,7 @@ claude mcp add --transport http --scope user hermetiq https://mcp.hermetiq.your-
 Copy your deployment's **exact** MCP resource URL, including its path and any
 trailing slash. In the Auth0 setup covered by the installation skill, it must
 match the API identifier/audience, `api.mcpResourceUrl`, and protected-resource
-metadata byte for byte. See the [on-prem authentication guidance](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md#5-auth0--oidc-setup).
+metadata byte for byte. See the [on-prem authentication guidance](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md#5-identity-provider-setup).
 Sign in through `/mcp`. See [Claude Code's MCP setup documentation](https://code.claude.com/docs/en/mcp)
 for other configuration scopes.
 
@@ -165,6 +166,7 @@ git clone https://github.com/Hermetiq/hermetiq-ai-plugin
 cd hermetiq-ai-plugin/plugins/hermetiq/skills
 zip -r -FS hermetiq.zip hermetiq/
 zip -r -FS on-prem-gke-install.zip on-prem-gke-install/
+zip -r -FS on-prem-eks-install.zip on-prem-eks-install/
 ```
 
 Each ZIP must contain its skill folder: for example, `hermetiq.zip` contains
@@ -176,7 +178,8 @@ In Claude Desktop:
 1. Go to **Customize > Skills**.
 2. Click **+** > **Create skill** > **Upload a skill**.
 3. Upload `hermetiq.zip` and enable it. Upload and enable
-   `on-prem-gke-install.zip` as well if you want GKE installation guidance.
+   `on-prem-gke-install.zip` or `on-prem-eks-install.zip` as well if you want
+   GKE or EKS installation guidance.
 
 Ask to use the skills by name, for example, "Use the hermetiq skill to analyze my
 latest build." The `/hermetiq:hermetiq` namespace applies to the Claude Code
@@ -218,6 +221,7 @@ cd hermetiq-ai-plugin
 mkdir -p ~/.agents/skills
 cp -R plugins/hermetiq/skills/hermetiq ~/.agents/skills/
 cp -R plugins/hermetiq/skills/on-prem-gke-install ~/.agents/skills/
+cp -R plugins/hermetiq/skills/on-prem-eks-install ~/.agents/skills/
 ```
 
 `~/.agents/skills` is the current documented user skill location. Earlier versions
@@ -286,6 +290,7 @@ and enable the updated skills.
 ```bash
 rsync -a --delete plugins/hermetiq/skills/hermetiq/ ~/.agents/skills/hermetiq/
 rsync -a --delete plugins/hermetiq/skills/on-prem-gke-install/ ~/.agents/skills/on-prem-gke-install/
+rsync -a --delete plugins/hermetiq/skills/on-prem-eks-install/ ~/.agents/skills/on-prem-eks-install/
 ```
 
 If your existing installation uses `~/.codex/skills`, substitute that destination
@@ -382,7 +387,14 @@ GKE installation skill files, relative to [`plugins/hermetiq/skills/on-prem-gke-
 | File | Description |
 |---|---|
 | [`SKILL.md`](plugins/hermetiq/skills/on-prem-gke-install/SKILL.md) | GKE installation and troubleshooting workflow |
-| [`references/known-gotchas.md`](plugins/hermetiq/skills/on-prem-gke-install/references/known-gotchas.md) | GKE, Gateway API, Auth0, Helm, and Buildbarn installation pitfalls |
+| [`references/known-gotchas.md`](plugins/hermetiq/skills/on-prem-gke-install/references/known-gotchas.md) | GKE, Gateway API, Auth0, Entra ID, Helm, and Buildbarn installation pitfalls |
+
+EKS installation skill files, relative to [`plugins/hermetiq/skills/on-prem-eks-install/`](plugins/hermetiq/skills/on-prem-eks-install/):
+
+| File | Description |
+|---|---|
+| [`SKILL.md`](plugins/hermetiq/skills/on-prem-eks-install/SKILL.md) | EKS prerequisites, installation and troubleshooting workflow |
+| [`references/known-gotchas.md`](plugins/hermetiq/skills/on-prem-eks-install/references/known-gotchas.md) | EKS storage, load balancer, license, and Buildbarn installation pitfalls |
 
 Repository tooling, relative to the repository root:
 

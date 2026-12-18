@@ -5,6 +5,7 @@
 # Produces:
 #   hermetiq-ai-plugin-<version>.zip
 #   hermetiq-on-prem-gke-install-<version>.zip
+#   hermetiq-on-prem-eks-install-<version>.zip
 #
 # Each archive has exactly one top-level skill directory, as expected by
 # Claude Desktop. Development-only evals are excluded.
@@ -22,6 +23,7 @@
 #   gh release upload <version> \
 #     tmp/release-<version>/hermetiq-ai-plugin-<version>.zip \
 #     tmp/release-<version>/hermetiq-on-prem-gke-install-<version>.zip \
+#     tmp/release-<version>/hermetiq-on-prem-eks-install-<version>.zip \
 #     --repo Hermetiq/hermetiq-ai-plugin
 
 set -euo pipefail
@@ -65,7 +67,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SKILLS_ROOT="$REPO_ROOT/plugins/hermetiq/skills"
 TMP_ROOT="$REPO_ROOT/tmp"
 STAGE_DIR="$TMP_ROOT/release-$VERSION"
-SUPPORTED_SKILLS=("hermetiq" "on-prem-gke-install")
+SUPPORTED_SKILLS=("hermetiq" "on-prem-gke-install" "on-prem-eks-install")
 
 for skill in "${SUPPORTED_SKILLS[@]}"; do
   if [[ ! -d "$SKILLS_ROOT/$skill" ]]; then
@@ -145,4 +147,5 @@ echo "Upload with:"
 echo "  gh release upload $VERSION \\"
 echo "    $STAGE_DIR/hermetiq-ai-plugin-$VERSION.zip \\"
 echo "    $STAGE_DIR/hermetiq-on-prem-gke-install-$VERSION.zip \\"
+echo "    $STAGE_DIR/hermetiq-on-prem-eks-install-$VERSION.zip \\"
 echo "    --repo Hermetiq/hermetiq-ai-plugin"

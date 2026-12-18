@@ -18,8 +18,8 @@ inconsistently, causing Auth0 `Service not found` errors. Use
 everywhere:
 
 1. **Leave `api.mcpResourceUrl` unset** in `hermetiq-values.yaml` (the chart
-   derives the origin `https://mcp.<global.domain>` and appends `/mcp`
-   automatically; setting a path or trailing slash on `api.mcpResourceUrl` is
+   derives the origin `https://<hosts.mcp>`, by default `mcp.<hosts.domainBase>`,
+   and the server publishes the `/mcp` resource itself; setting a path or trailing slash on `api.mcpResourceUrl` is
    rejected or breaks RFC 9728 metadata).
 2. Auth0's API `identifier` and default `client-grant` `audience`:
    `https://mcp.<namespace>.<your-domain>/mcp`
@@ -348,11 +348,12 @@ were committed to git either):
 
 ## 14. Credential helpers are identity-provider-specific
 
-The current `hermetiq-k8s` examples show the `--credential_helper` flags for
-both BEP and Buildbarn hosts, but the helper executable itself remains
-identity-provider-specific. Start with `examples/bazel-examples.md` and obtain
-the helper from the platform administrator. Two things worth knowing if you
-must write one:
+With Microsoft Entra ID, the dashboard's getting-started page generates the helper
+(`api.credentialHelper.entra`); developers commit it and run
+`tools/hermetiq-credential-helper login` once per machine. For other
+providers the helper executable remains identity-provider-specific: start
+with `examples/bazel-examples.md` and obtain it from the platform
+administrator. Two things worth knowing if you must write one:
 
 **The stdin gotcha (a real bug, not just a documentation gap):** Bazel
 writes the credential request to the helper's stdin *without* a trailing
@@ -428,10 +429,10 @@ Four cross-cutting issues will trip up a fresh Buildbarn + Hermetiq install if n
 
 1. **Enable `iscc` and `fsac` before first PVC install**: All starter `RbeWorker` manifests in `custom-values/rbeworkers/` enable `spec.config.generated.prefetching` (which requires `storage.persistence.fsac.enabled: true` so `common.libsonnet` exports `fileSystemAccessCache`). On `mode: pvc`, enabling `fsac` or `iscc` *after* the initial `helm install` mutates StatefulSet `volumeClaimTemplates`, which Kubernetes rejects until you manually delete the `storage` StatefulSet (`kubectl delete sts storage -n <namespace> --cascade=orphan`).
 2. **Predeclare zero-scaled worker queues (`scheduler.predeclaredPlatformQueues`)**: Starter workers such as `worker-ubuntu22-04`, `worker-codex`, and `worker-envoy` start at `replicas: 0` / `minReplicas: 0`. Every zero-scaled pool's exact platform properties (sorted by `name` then `value`) must be listed in `scheduler.predeclaredPlatformQueues`, or builds immediately fail with `No workers exist` instead of queuing work for KEDA to scale up.
-3. **Single `ClientTrafficPolicy` per Gateway**: When `hermetiq` and `buildbarn` share `hermetiq-gateway`, enable `gateway.clientTrafficPolicy.enabled: true` in `hermetiq-values.yaml` **only** and keep `gateway.clientTrafficPolicy.enabled: false` in `buildbarn-values.yaml` (Envoy Gateway marks a second policy targeting the same Gateway listener `Overridden=True`).
+3. **Single `ClientTrafficPolicy` per Gateway (Envoy Gateway only)**: When `hermetiq` and `buildbarn` share `hermetiq-gateway`, enable `gateway.clientTrafficPolicy.enabled: true` in `hermetiq-values.yaml` **only** and keep `gateway.clientTrafficPolicy.enabled: false` in `buildbarn-values.yaml` (Envoy Gateway marks a second policy targeting the same Gateway listener `Overridden=True`). With kgateway, `gateway-kgateway.yaml` turns it off in both; downstream HTTP/2 tuning is a shared kgateway `ListenerPolicy` (`docs/kgateway.md`).
 4. **Key-location map (KLM) validation and 10 TiB (5–10 shard) scaling**: Always set `storage.keyLocationMapSizing.validate: true`. For large 10 TiB caches (`10 × 1 TiB` or `5 × 2 TiB` shards), use disk-backed KLM (`backend: blockDevice` with `keyLocationMap: file` on a companion `-meta` PVC, or `backend: filesystem`) with `keyLocationMapSizeMi: 7680` (1 TiB shard) or `15360` (2 TiB shard), set `storage.resources.requests.memory` to `16Gi`–`32Gi` so the mmap'd KLM stays in OS page cache, and set `storage.terminationGracePeriodSeconds: 120`–`180` so shutdown dual-syncs are not `SIGKILL`ed at 30s.
 
-## 17. Hermetiq chart traps: 3-node NATS requirement, `publisher.trustedCalCidrs`, `victoriaMetrics.projectLabelEnabled`, `app.adminEmails`, and large-scale partition math
+## 17. Hermetiq chart traps: 3-node NATS requirement, `publisher.trustedCalCidrs`, `victoriaMetrics.projectLabelEnabled`, administrator groups, and large-scale partition math
 
 1. **Packaged `nats_streams.json` requires a 3+ node NATS cluster (`"replicas": 3` on `BEP_BUILD_TOOL`)**:
    `charts/hermetiq/files/config/nats_streams.json` sets `"replicas": 3` on `BEP_BUILD_TOOL`. If NATS is deployed as a single server (`replicas: 1`), `bep-nats-sub` fails to create the stream on startup and **zero build events are ingested**. Keep `config.cluster.enabled: true` and `config.cluster.replicas: 3` in `nats-values.yaml` (or supply a custom `nats.streamConfig.existingConfigMap` with `"replicas": 1` for single-node test setups).
@@ -439,7 +440,44 @@ Four cross-cutting issues will trip up a fresh Buildbarn + Hermetiq install if n
    `RbeWorker` pods stream Completed Action Logs (CAL) to `bep-nats-pub:50091` without user JWTs. `publisher.trustedCalCidrs` defaults to `""`, which fails closed and rejects every CAL stream with `UNAUTHENTICATED`. Set it as a comma-separated string (`publisher.trustedCalCidrs: "10.0.0.0/8"` or your cluster's pod CIDR) — passing a YAML list fails `helm template` validation.
 3. **`victoriaMetrics.projectLabelEnabled: true` is required for RBE metrics and Barn Owl**:
    `charts/hermetiq/values.yaml` defaults `victoriaMetrics.projectLabelEnabled` to `false`. When using the `buildbarn` chart (whose recording rules preserve the `namespace` label), you must set `victoriaMetrics.projectLabelEnabled: true` and `victoriaMetrics.projectLabel: namespace` in `hermetiq-values.yaml`, or the RBE Infrastructure page and Barn Owl report namespace-scoped metrics as unavailable.
-4. **Set `app.adminEmails` before first login**:
-   Without `app.adminEmails` (or an IdP `hermetiq-admin` group claim), the first user who signs into the Dashboard is created as a non-admin and cannot open Project Settings or manage users.
+4. **Set `authorization.administratorGroups` before first login**:
+   Administrators come from an issuer-qualified group in `authorization.administratorGroups` (Entra: a group object ID). `app.adminEmails` is retained metadata and grants no admin authority. Without an administrator group the first user to sign in cannot open Project Settings or manage users, and with `authorization.defaultAccess: none` nobody gets in without a `groupBindings` entry.
 5. **Align `app.streamPartitionCount == cacheEvents.numShards` and size NATS `memoryStore` + PostgreSQL at scale**:
-   Each `CACHE_EVENTS_<i>` partition reserves `128 MiB` in NATS `memoryStore`. When scaling `app.streamPartitionCount` (and Buildbarn's `frontend.grpcCacheProxy.cacheEvents.numShards`) to `8–16` for high-volume 5–10 shard deployments, raise NATS `memoryStore.maxSize` to `4Gi–8Gi` (container memory `8Gi–16Gi`, `fileStore.pvc.size` `100Gi–250Gi`), offload BEP progress logs (`stdout`/`stderr`) to object storage via `app.rawBepExportBucket` with a `<prefix>/progress/` lifecycle rule, and raise PostgreSQL `max_connections >= 300–500`.
+   Each `CACHE_EVENTS_<i>` partition reserves `128 MiB` in NATS `memoryStore`. When scaling `app.streamPartitionCount` (and Buildbarn's `frontend.grpcCacheProxy.cacheEvents.numShards`) to `8–16` for high-volume 5–10 shard deployments, raise NATS `memoryStore.maxSize` to `4Gi–8Gi` (container memory `8Gi–16Gi`, `fileStore.pvc.size` `100Gi–250Gi`), store BEP progress logs (`stdout`/`stderr`) in object storage (set per project in Project Settings, with a `<prefix>/progress/` lifecycle rule on the bucket; see the Hermetiq chart README, "Progress log storage"), and raise PostgreSQL `max_connections >= 300–500`. (`app.rawBepExportBucket` is the separate raw BEP export, not progress logs.)
+
+## 18. Shared-service major versions break the starter values
+
+The README and the Hermetiq chart README pin each shared service. Upgrading
+past a pin can reject the starter's settings:
+
+- **DragonflyDB 2.x** removed `--logtostdout`; the Pod crash-loops with
+  `Unknown command line flag 'logtostdout'`. Use `--logtostderr=true` (the
+  starter values do since the v2.2.1 pin).
+- **OpenTelemetry Collector chart 0.185** renamed the `otlphttp` exporter to
+  `otlp_http`. It rewrites the old name with a deprecation warning for now.
+
+## 19. A leftover `hermetiq-license` Secret overrides a trial
+
+The API and publisher mount a Secret named `hermetiq-license` (or
+`license.key.existingSecret`) whenever it exists, even with no license values
+set. One copied from another installation is bound to that installation's
+namespace UID, so the license goes `invalid` with
+`FINGERPRINT_SCOPE_MISMATCH`. Rename or delete it (ask first), clear
+`validation-cache.json`, `next-validate-at` and `invalid-since` from
+`hermetiq-license-state`, and restart `grpc-api` and `bep-nats-pub`. See
+`docs/licensing.md`.
+
+## 20. Buildbarn 1.2.0 handover needs the coordinator image set
+
+With `scheduler.handover.enabled`, chart 1.2.0 fails to render:
+`scheduler.handover.enabled requires scheduler.handover.coordinator.image.repository and ... tag`.
+`custom-values/buildbarn-values-ha.yaml` sets the public image; later charts
+default to it.
+
+## 21. Storage replication doesn't survive a reclaimed node pool
+
+Replication keeps every item on two storage shards, which covers one lost
+pod or node. Spot or preemptible nodes can be reclaimed several at once, so
+keep the storage shards off them, even temporarily: a release-wide toleration
+(`k8sNodeScheduling.tolerations`) reaches storage too, unless
+`storage.tolerations` overrides it.

@@ -2,10 +2,11 @@
 name: on-prem-gke-install
 description: >
   Guide for installing Hermetiq + Buildbarn on-prem Helm charts into a GKE
-  cluster using Gateway API. Use when a user wants to test an unreleased
-  hermetiq-k8s PR branch, stand up a new test namespace,
-  configure Auth0/OIDC (including MCP auth), validate rendered Helm output,
-  run RBE examples, or debug a failed install. Encodes lessons learned from
+  cluster using Gateway API (GKE Gateway, Envoy Gateway or kgateway). Use when
+  a user wants to test an unreleased hermetiq-k8s PR branch, stand up a new
+  test namespace, configure Auth0, Microsoft Entra ID or another OIDC provider
+  (including MCP auth), turn on storage high availability, validate rendered
+  Helm output, run RBE examples, or debug a failed install. Encodes lessons learned from
   from-scratch install tests — see `references/known-gotchas.md` for the full
   list.
 argument-hint: "[namespace name], [PR number(s)], or a specific install step to debug"
@@ -42,7 +43,9 @@ Ask the user where their `hermetiq-k8s` clone lives rather than assuming a
 path; `<pr-worktree>` below means the worktree directory created here.
 
 For a released install, follow the repository README and use the pinned OCI
-charts at `oci://ghcr.io/hermetiq/`. For an unreleased PR, use all three chart
+charts at `oci://ghcr.io/hermetiq/`, at the versions in its "Supported chart
+bundle" table; the three charts are only supported together. Clone
+hermetiq-k8s at the matching release tag so the docs and starter values match. For an unreleased PR, use all three chart
 directories and supporting files from the same worktree so the bundle stays
 internally consistent:
 
@@ -79,6 +82,11 @@ kubectl auth can-i '*' '*' --all-namespaces   # must return: yes
 kubectl get storageclass                      # verify premium-rwo / hyperdisk-balanced (or gp3)
 ```
 
+For storage high availability (`custom-values/buildbarn-values-ha.yaml`:
+storage replication and scheduler handover), the storage shards need as many
+eligible nodes as `storage.replicas` (three by default), and those nodes must
+not be Spot or preemptible: a reclaimed pool can take both copies of an item.
+
 If using GKE Local NVMe raw block storage (`--local-nvme-ssd-block` + `custom-values/buildbarn-values-local-ssd-block.yaml`), apply `custom-values/partition-ephemeral-disks-daemonset.yaml` first and confirm storage nodes carry `hermetiq/ephemeral-lvm=ready`:
 
 ```bash
@@ -93,8 +101,9 @@ project. Ask an admin to grant it; `kubectl auth can-i` on its own won't
 surface this.
 
 Check how the Buildbarn Worker Operator is installed:
-- If `bb-worker-operator` is already running **cluster-wide** (`rbac.mode=cluster`, e.g. in `bb-worker-operator-system`), do not reinstall or upgrade the operator or CRDs for a new namespace — it reconciles `RbeWorker` CRs across all namespaces.
-- If the cluster uses **namespace-scoped** operators (`rbac.mode=namespace`, the default in `custom-values/bb-worker-operator-values.yaml`), ensure the `RbeWorker` CRD is established and install `bb-worker-operator` into `<namespace>` with `--skip-crds`.
+- If `bb-worker-operator` is already running **cluster-wide** (`rbac.mode=cluster`, the chart default; the starter `custom-values/bb-worker-operator-values.yaml` sets no overrides), do not install a second one for a new namespace: it reconciles `RbeWorker` CRs across all namespaces, and two operators watching one namespace both reconcile it.
+- For a **namespace-scoped** operator, set `rbac.mode: namespace` and `metrics.secure: false`, have a cluster administrator apply the `RbeWorker` CRD from the operator's release tag, and install `bb-worker-operator` into `<namespace>` with `--skip-crds`. See the operator README's "RBAC scope".
+- Never delete the `RbeWorker` CRD: that deletes every `RbeWorker` and its worker Deployments in every namespace.
 
 ## 3. Gateway API routing — check what's actually installed
 
@@ -106,10 +115,16 @@ kubectl get gatewayclass
 ```
 
 - If only `gke-l7-*` classes exist → `routing.provider: gateway-httproute-only`
-- If only a generic class like `eg` (Envoy Gateway) exists → `routing.provider: gateway`
-- If both exist, prefer the GKE-native option unless the rest of the cluster
-  already standardizes on the generic one (check for an existing reference
-  Gateway/HTTPRoute in another namespace first).
+  and `gateway.policies: none`.
+- If `kgateway` exists → `routing.provider: gateway`, and follow
+  `docs/kgateway.md`: pass `custom-values/gateway-kgateway.yaml` last on both
+  releases (it sets `gateway.policies: kgateway`).
+- If `eg` (Envoy Gateway) exists → `routing.provider: gateway` and
+  `gateway.policies: envoyGateway` (the chart default).
+- If several exist, use the one the rest of the cluster standardizes on (check
+  for an existing reference Gateway/HTTPRoute in another namespace first).
+  GKE Gateway has no GRPCRoute; with `gateway-httproute-only` the charts route
+  gRPC through HTTPRoutes instead.
 
 ```yaml
 routing:
@@ -119,6 +134,7 @@ gateway:
   enabled: true
   name: <namespace>-gateway
   namespace: <namespace>
+  policies: kgateway  # envoyGateway (default), kgateway or none; same value in both charts
 ```
 
 Long-lived gRPC streams (RBE, BEP ingest) need a backend timeout above the
@@ -143,8 +159,6 @@ Minimum values to set explicitly in `hermetiq-values.yaml`:
 
 ```yaml
 namespaceOverride: <namespace>
-global:
-  domain: <namespace>.<your-domain>
 hosts:
   domainBase: <namespace>.<your-domain>
 postgres:
@@ -159,8 +173,8 @@ oidc:
 api:
   jwt:
     enabled: true
-  # Leave api.mcpResourceUrl UNSET: the chart derives https://mcp.<global.domain>
-  # and appends /mcp automatically to publish https://mcp.<namespace>.<your-domain>/mcp.
+  # Leave api.mcpResourceUrl UNSET: the chart derives https://<hosts.mcp>
+  # (mcp.<hosts.domainBase>) and the server publishes the /mcp resource itself.
   # Setting a trailing slash or /mcp path here breaks RFC 9728 metadata (see gotcha #1).
 victoriaMetrics:
   metricsEnabled: true
@@ -169,20 +183,37 @@ victoriaMetrics:
   baseUrl: http://vmselect-vmks.<namespace>.svc.cluster.local:8481/select/0/prometheus
 app:
   streamPartitionCount: 4      # Must match buildbarn frontend.grpcCacheProxy.cacheEvents.numShards (8-16 for large scale)
-  adminEmails:
-    - <your-admin-email>       # Grants Hermetiq admin role on first login to configure Project Settings
   cacheEventsEnabled: true
   normalizeRepoUrls: true
+# The chart requires authorization. Administrators come from an issuer-qualified
+# group, not an email list (app.adminEmails grants no admin authority):
+authorization:
+  administratorGroups:
+    - issuer: https://<your-tenant>.<region>.auth0.com/
+      group: <admin-group>
+      source: jwt
+  groupBindings:
+    - projectId: "0"
+      issuer: https://<your-tenant>.<region>.auth0.com/
+      group: <builders-group>
+      roles: [builder]
 publisher:
   # Allow RbeWorker pods in the cluster to stream Completed Action Logs (CAL) to bep-nats-pub:50091.
   # Must be a comma-separated string (not a YAML list); leaving it empty rejects all worker CAL calls:
   trustedCalCidrs: "10.0.0.0/8"
 gateway:
-  # Enable ClientTrafficPolicy in hermetiq-values.yaml ONLY when sharing hermetiq-gateway
-  # with the buildbarn chart (leave gateway.clientTrafficPolicy.enabled: false in buildbarn-values.yaml).
+  # Envoy Gateway only. Enable ClientTrafficPolicy in hermetiq-values.yaml ONLY when sharing
+  # hermetiq-gateway with the buildbarn chart (leave it false in buildbarn-values.yaml).
+  # With kgateway, gateway-kgateway.yaml turns it off; downstream tuning is a kgateway ListenerPolicy.
   clientTrafficPolicy:
     enabled: true
 ```
+
+Hermetiq, Buildbarn and the identity provider each have an overlay in
+`custom-values/`: `hermetiq-values-entra.yaml` and `buildbarn-values-entra.yaml`
+for Entra ID, `gateway-kgateway.yaml` for kgateway, and
+`buildbarn-values-ha.yaml` for storage replication and scheduler handover.
+Pass overlays after the base file, and the gateway overlay last.
 
 Minimum values to verify in `buildbarn-values.yaml` (see `charts/buildbarn/README.md` and gotcha #16):
 
@@ -203,7 +234,8 @@ storage:
       enabled: true
     # For large-scale 10 TiB caches (5 x 2 TiB or 10 x 1 TiB shards):
     # - Set storage.replicas: 10 (1 TiB/shard) or 5 (2 TiB/shard) on dedicated non-spot nodes
-    #   with storage.podAntiAffinityPreset: hard and storage.terminationGracePeriodSeconds: 120-180.
+    #   (storage.podAntiAffinity.enabled: true, the default) and
+    #   storage.terminationGracePeriodSeconds: 120-180.
     # - Use file/device-backed KLM (backend: blockDevice with keyLocationMap: file on a 12Gi-20Gi
     #   -meta PVC, or backend: filesystem) with keyLocationMapSizeMi: 7680 (1 TiB) or 15360 (2 TiB).
     # - Size storage.resources.requests.memory to 16Gi (1 TiB/shard) or 28Gi-32Gi (2 TiB/shard)
@@ -227,27 +259,12 @@ frontend:
 scheduler:
   sizeClassAnalysis:
     enabled: true
-  # Declare every RbeWorker platform queue that can scale to zero (minReplicas: 0),
-  # or builds targeting those pools fail immediately with "No workers exist":
-  predeclaredPlatformQueues:
-    - platform:
-        - name: container-image
-          value: docker://ghcr.io/catthehacker/ubuntu:act-22.04
-      sizeClasses: [0]
-    - platform:
-        - name: container-image
-          value: docker://ghcr.io/hermetiq/rbe-worker-codex:latest
-        - name: pool
-          value: codex
-      sizeClasses: [0]
-    - platform:
-        - name: OSFamily
-          value: linux
-        - name: container-image
-          value: docker://envoyproxy/envoy-build-ubuntu:b360040f679238d0fa6ebdf0ef7fe5ef9ba2da45@sha256:f29a21fa0fb8befcd3ff8dc1efce5be2fd7fdb2fc49de8cb0ca2ddcd8ff8fb3e
-        - name: pool
-          value: envoy
-      sizeClasses: [0]
+  # Declare every RbeWorker platform queue that can scale to zero (minReplicas: 0 or
+  # idleReplicas: 0), or builds targeting those pools fail immediately with
+  # "No workers exist". Copy the list from the starter buildbarn-values.yaml, which
+  # mirrors custom-values/rbeworkers/; each entry must equal the pool's
+  # spec.config.generated.platformProperties exactly. Don't retype the images.
+  predeclaredPlatformQueues: [...]
 
 gateway:
   name: hermetiq-gateway
@@ -271,11 +288,32 @@ images:
     bootstrapTag: "<tag>"
 ```
 
-## 5. Auth0 / OIDC setup
+## 5. Identity provider setup
 
-Follow `docs/mcp-auth0-runbook.md` in the same `hermetiq-k8s` checkout. A
-typical installation needs two pre-provisioned applications plus tenant-level
-MCP Dynamic Client Registration (DCR) configuration:
+Ask which provider the installation uses, then follow its guide in the same
+`hermetiq-k8s` checkout.
+
+**Microsoft Entra ID.** Follow `docs/entra-id.md` and layer
+`custom-values/hermetiq-values-entra.yaml` and `buildbarn-values-entra.yaml`
+on the base values. Differences from Auth0 worth stating up front:
+
+- One app registration per API (BEP, Buildbarn, MCP), with v2 access tokens
+  and the `idtyp` optional claim, plus a dashboard web app, a public client for
+  the developers' credential helper, one app per CI system, a Cache.Read app for
+  bb-browser and Hermetiq's cache reads, and one registration per AI client
+  (Entra has no dynamic client registration).
+- The MCP API's Application ID URI must be the MCP URL, on a domain verified
+  in the tenant.
+- Roles bind to group object IDs; people are identified by `oid`.
+- The dashboard's getting-started page hands out a generated credential helper
+  (`tools/hermetiq-credential-helper login`); no helper has to be written.
+- Buildbarn needs `buildbarn-browser-entra` (the Cache.Read app's secret), and
+  the Entra overlay's `claimsValidationExpression` replaces the base file's
+  `frontend.jwks.issuer`/`audience`.
+
+**Auth0.** Follow `docs/mcp-auth0-runbook.md`. A typical installation needs
+two pre-provisioned applications plus tenant-level MCP Dynamic Client
+Registration (DCR) configuration:
 
 1. **SSO app** (Regular Web Application) — dashboard/Grafana/Browser login,
    OIDC Authorization Code flow. Needs callback/logout/web-origin URLs for
@@ -300,7 +338,7 @@ Interactive clients should continue to use the supported DCR flow.
 
 **Critical: MCP URL must be `https://mcp.<namespace>.<your-domain>/mcp` (with `/mcp`, no trailing slash)** across all of:
 - The Auth0 API identifier (`https://mcp.<namespace>.<your-domain>/mcp`) and default `client-grant` `audience`
-- Leave `api.mcpResourceUrl` **unset** in `hermetiq-values.yaml` (the chart derives the origin from `global.domain` / `hosts.domainBase` and appends `/mcp` automatically)
+- Leave `api.mcpResourceUrl` **unset** in `hermetiq-values.yaml` (the chart derives the origin `https://<hosts.mcp>`, by default `mcp.<hosts.domainBase>`, and the server publishes the `/mcp` resource itself)
 - The MCP client's configured server URL (e.g. Claude's MCP connector URL: `https://mcp.<namespace>.<your-domain>/mcp`)
 - The server's rendered protected-resource metadata at `https://mcp.<namespace>.<your-domain>/.well-known/oauth-protected-resource/mcp`
 
@@ -320,6 +358,11 @@ You need to create a "client-grant" associated to this API.
 ```
 
 ## 6. Validate rendered Helm output before installing
+
+Install the shared services at the versions the README and the Hermetiq
+chart README pin (VictoriaMetrics, OpenTelemetry Collector, KEDA, NATS,
+DragonflyDB), with the matching starter values; a newer major version can
+reject the starter's settings (see gotcha #18).
 
 Always dry-run before touching the cluster:
 
@@ -357,7 +400,8 @@ routes.
 If either `frontend.jwks.enabled` (RBE) or `publisher.jwks.enabled` (BEP) is
 `true` — i.e. you're testing real auth enforcement, not the `mode: allow`
 bypass — you'll also need a working `--credential_helper` wired to every
-authenticated host (`bep.*` and/or `bb.*`). See gotcha #14 for the working
+authenticated host (`bep.*` and/or `bb.*`). With Entra ID, use the helper the
+dashboard's getting-started page generates. With Auth0, see gotcha #14 for the working
 flags and a real stdin-handling bug worth avoiding, and gotcha #15
 for what `requireCanWriteToCache` authorization actually requires (less than
 it looks like — no custom Auth0 claim needed).
@@ -373,6 +417,10 @@ separate HTTP/2 stream cap. See gotcha #3 for diagnosis order and use the
 ## 8. Verify MCP, VictoriaMetrics, and Grafana
 
 **MCP — verify both directions:**
+
+With Entra ID, MCP clients need a pre-registered client and the MCP scope (see
+`docs/entra-id.md`, "AI clients"); check with Claude Code instead of the
+Auth0 `curl` flow below, and still verify the protected-resource metadata.
 
 The raw `curl` flow below uses a dedicated M2M application created for smoke
 testing. In Auth0, authorize that application for the MCP API whose identifier
