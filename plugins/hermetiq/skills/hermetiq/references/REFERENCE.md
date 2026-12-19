@@ -63,9 +63,12 @@
   `group_remote_actions` groups one invocation's remote actions by target and mnemonic before
   individual rows are requested; its `distinctWorkers` counts worker nodes, not pods, so read
   `workerPod` from `find_remote_actions` to see which pods ran the actions.
-- `find_actions` reads the Bazel-reported action stream, which in practice records only
-  failures, so `result="success"` legitimately returns 0 rows on a build that executed
-  thousands of actions. Use `find_remote_actions` for successful remote executions.
+- `find_actions` reads the Bazel-reported action stream. It records successful actions
+  only when the project's Store Successful Actions setting is on and the build sets the
+  Bazel flags it needs; otherwise it records failures, so `result="success"` legitimately
+  returns 0 rows on a build that executed thousands of actions. Use `find_remote_actions`
+  for successful remote executions. On a build without remote execution, with the setting
+  off, successful actions are not recorded anywhere.
   In `find_actions` and `get_action_execution`, missing startTime/endTime means
   duration is omitted with `durationStatus="unavailable"`. A successful Buildbarn
   execution can precede a Bazel download failure; its time is not that failure

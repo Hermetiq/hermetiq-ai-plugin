@@ -318,7 +318,7 @@ feature availability:
 ### 3. Failures, Retried Timeouts, and Test Verdicts
 
 - **Failed actions (`find_actions(result="failed")`):**
-  - `find_actions` reads Bazel's failure stream (`result="success"` returns 0 rows on normal builds; use `find_remote_actions` for successful remote executions).
+  - `find_actions` reads Bazel's reported actions. They include successful actions only when the project's Store Successful Actions setting is on and the build sets the Bazel flags it needs; otherwise `result="success"` returns 0 rows on normal builds. Use `find_remote_actions` for successful remote executions. On a build without remote execution, with the setting off, successful actions are not recorded anywhere.
   - Always read `data.aggregations` before paging individual rows.
   - Invocation `totalExecutions` and `internalExecutions` are work counters, not counts of failed actions. A no-workers error with zero remote executions does not mean every internal action failed. Use failure-reader counts and disclose their coverage.
   - **Distinguish timeout symptoms from retry success:** Empty stderr together with a single `byStatusCode` of gRPC `4` (`DEADLINE_EXCEEDED`) and clamped `durationStats` min/max supports investigating a configured timeout. These symptoms do not prove a size-class probe or a successful retry; confirm the recorded timeout and retry evidence before assigning that cause.
