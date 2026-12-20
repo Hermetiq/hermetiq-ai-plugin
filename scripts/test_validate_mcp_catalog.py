@@ -46,23 +46,23 @@ class CatalogValidatorTest(unittest.TestCase):
         self.assertIn("legacy MCP alias is forbidden: GetInvocation", completed.stderr)
 
     def test_rejects_legacy_alias_in_sibling_skill(self) -> None:
-        completed = self.run_with_on_prem_skill_suffix(
+        completed = self.run_with_sibling_skill_suffix(
             "\nCall `GetInfraHealthSummary`.\n"
         )
         self.assertEqual(completed.returncode, 1)
         self.assertIn(
-            "plugins/hermetiq/skills/on-prem-gke-install/SKILL.md: "
+            "plugins/hermetiq/skills/example-sibling/SKILL.md: "
             "legacy MCP alias is forbidden: GetInfraHealthSummary",
             completed.stderr,
         )
 
     def test_rejects_retired_lowercase_tool_in_sibling_skill(self) -> None:
-        completed = self.run_with_on_prem_skill_suffix(
+        completed = self.run_with_sibling_skill_suffix(
             "\nCall `show_trends_dashboard`.\n"
         )
         self.assertEqual(completed.returncode, 1)
         self.assertIn(
-            "plugins/hermetiq/skills/on-prem-gke-install/SKILL.md: "
+            "plugins/hermetiq/skills/example-sibling/SKILL.md: "
             "retired MCP tool is forbidden: show_trends_dashboard",
             completed.stderr,
         )
@@ -118,11 +118,13 @@ class CatalogValidatorTest(unittest.TestCase):
     def run_with_skill_suffix(self, suffix: str) -> subprocess.CompletedProcess[str]:
         return self.run_with_packaged_file_suffix("hermetiq/SKILL.md", suffix)
 
-    def run_with_on_prem_skill_suffix(
+    def run_with_sibling_skill_suffix(
         self, suffix: str
     ) -> subprocess.CompletedProcess[str]:
+        # A second skill beside hermetiq, created in the temporary copy, so the
+        # validator is shown to scan every packaged skill.
         return self.run_with_packaged_file_suffix(
-            "on-prem-gke-install/SKILL.md", suffix
+            "example-sibling/SKILL.md", suffix
         )
 
     def run_with_packaged_file_suffix(
@@ -141,10 +143,9 @@ class CatalogValidatorTest(unittest.TestCase):
                 root / "marketplace" / "claude-cloud",
             )
             target_file = root / skill_root / relative_path
-            target_file.write_text(
-                target_file.read_text(encoding="utf-8") + suffix,
-                encoding="utf-8",
-            )
+            target_file.parent.mkdir(parents=True, exist_ok=True)
+            existing = target_file.read_text(encoding="utf-8") if target_file.exists() else ""
+            target_file.write_text(existing + suffix, encoding="utf-8")
             return subprocess.run(
                 [str(root / "scripts" / "validate-mcp-catalog.py")],
                 cwd=root,

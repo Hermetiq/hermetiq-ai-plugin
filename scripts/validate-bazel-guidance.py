@@ -13,7 +13,6 @@ SKILL_ROOT = REPO_ROOT / "plugins" / "hermetiq" / "skills"
 CORE_SKILL = SKILL_ROOT / "hermetiq" / "SKILL.md"
 OPTIMIZATION = SKILL_ROOT / "hermetiq" / "references" / "bazel-optimization.md"
 BUILD_CONFIGURATION = SKILL_ROOT / "hermetiq" / "references" / "build-configuration.md"
-ON_PREM_GOTCHAS = SKILL_ROOT / "on-prem-gke-install" / "references" / "known-gotchas.md"
 
 MIN_SUPPORTED_MAJOR = 5
 MAX_SUPPORTED_MAJOR = 9
@@ -73,7 +72,6 @@ def validate_guidance() -> list[str]:
         "core skill": CORE_SKILL.read_text(encoding="utf-8"),
         "optimization reference": OPTIMIZATION.read_text(encoding="utf-8"),
         "build-configuration reference": BUILD_CONFIGURATION.read_text(encoding="utf-8"),
-        "on-prem timeout reference": ON_PREM_GOTCHAS.read_text(encoding="utf-8"),
     }
     errors: list[str] = []
 

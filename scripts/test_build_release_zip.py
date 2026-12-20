@@ -60,7 +60,6 @@ class ReleaseZipTest(unittest.TestCase):
             release_directory = root / "tmp" / "release-v9.9.9-test"
             expected_skills = {
                 "hermetiq-ai-plugin-v9.9.9-test.zip": "hermetiq",
-                "hermetiq-on-prem-gke-install-v9.9.9-test.zip": "on-prem-gke-install",
             }
             self.assertEqual(
                 {path.name for path in release_directory.glob("*.zip")},
