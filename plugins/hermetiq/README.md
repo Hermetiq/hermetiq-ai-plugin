@@ -1,8 +1,9 @@
 # Hermetiq
 
 Investigate Bazel build performance, cache misses, failures, and remote execution
-with your project's Hermetiq telemetry. Includes the `hermetiq` build-analysis
-skill and the `on-prem-gke-install` installation skill.
+with your project's Hermetiq telemetry, using the `hermetiq` build-analysis
+skill. The GKE and Amazon EKS install skills are in
+[Hermetiq/hermetiq-k8s](https://github.com/Hermetiq/hermetiq-k8s) under `.claude/skills/`.
 
 ## Connect
 

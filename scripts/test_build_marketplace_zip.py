@@ -19,7 +19,6 @@ class MarketplacePackageTest(unittest.TestCase):
                 names = archive.namelist()
                 self.assertIn("plugin.json", names)
                 self.assertIn("skills/hermetiq/SKILL.md", names)
-                self.assertIn("skills/on-prem-gke-install/SKILL.md", names)
                 self.assertIn("assets/icon.png", names)
                 self.assertFalse(any("evals/" in name or name.startswith((".claude-plugin/", ".cursor-plugin/")) for name in names))
                 mcp = json.loads(archive.read("mcp.json"))
