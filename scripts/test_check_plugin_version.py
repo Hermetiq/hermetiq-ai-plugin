@@ -66,6 +66,15 @@ class PluginVersionCheckTest(unittest.TestCase):
                 }
             ],
         }
+        for name, value in (
+            (".cursor-plugin/marketplace.json", {"metadata": {"version": plugin_version}}),
+            ("plugins/hermetiq/.cursor-plugin/plugin.json", plugin_manifest),
+            ("marketplace/claude-cloud/.claude-plugin/plugin.json", plugin_manifest),
+            ("marketplace/openai/plugin.json", plugin_manifest),
+        ):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(value), encoding="utf-8")
         self.plugin_manifest.write_text(
             json.dumps(plugin_manifest) + "\n", encoding="utf-8"
         )
@@ -162,6 +171,29 @@ class PluginVersionCheckTest(unittest.TestCase):
 
         self.assertEqual(completed.returncode, 1)
         self.assertIn("must match", completed.stderr)
+
+    def test_rejects_stale_version_on_other_hosts(self) -> None:
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        for name in (
+            ".cursor-plugin/marketplace.json",
+            "plugins/hermetiq/.cursor-plugin/plugin.json",
+            "marketplace/claude-cloud/.claude-plugin/plugin.json",
+            "marketplace/openai/plugin.json",
+        ):
+            with self.subTest(manifest=name):
+                path = self.root / name
+                original = path.read_text()
+                path.write_text(original.replace("1.2.0", "1.1.0"))
+                self.assertIn("must match", self.check(base).stderr)
+                path.write_text(original)
+
+    def test_requires_version_for_claude_directory_changes(self) -> None:
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        path = self.root / "marketplace/claude-cloud/skills/hermetiq/SKILL.md"
+        path.parent.mkdir(parents=True)
+        path.write_text("new guidance")
+        self.commit("update directory skill")
+        self.assertIn("must update both version manifests", self.check(base).stderr)
 
     def test_rejects_non_increasing_version(self) -> None:
         base = self.git("rev-parse", "HEAD").stdout.strip()

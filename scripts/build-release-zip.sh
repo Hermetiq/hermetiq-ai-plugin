@@ -1,145 +1,73 @@
 #!/usr/bin/env bash
-#
-# Build one skill-only release zip per supported manual-install skill.
-#
-# Produces:
-#   hermetiq-ai-plugin-<version>.zip
-#
-# Each archive has exactly one top-level skill directory, as expected by
-# Claude Desktop. Development-only evals are excluded.
-#
-# Usage:
-#   scripts/build-release-zip.sh <version>
-#
-# Example:
-#   scripts/build-release-zip.sh v0.9.2-beta
-#
-# Output:
-#   tmp/release-<version>/*.zip
-#
-# Upload with:
-#   gh release upload <version> \
-#     tmp/release-<version>/hermetiq-ai-plugin-<version>.zip \
-#     --repo Hermetiq/hermetiq-ai-plugin
-
+# Build the manual-install archive from HEAD. Only --publish pushes a tag
+# and creates a GitHub release. A supplied tag must match the manifests.
 set -euo pipefail
 
-if [[ $# -ne 1 ]]; then
-  echo "usage: $0 <version>" >&2
-  echo "example: $0 v0.9.2-beta" >&2
+PUBLISH=false
+if [[ "${1:-}" == "--publish" ]]; then
+  PUBLISH=true
+  shift
+fi
+if (( $# > 1 )); then
+  echo "usage: $0 [--publish] [vX.Y.Z]" >&2
   exit 1
 fi
 
-VERSION="$1"
-
-# Resolve a path that need not exist yet, symlinks included. BSD realpath (macOS)
-# has no GNU `-m`, so walk to the nearest existing ancestor and re-append the rest.
-canonicalize_path() {
-  local path="$1" parent base
-  if [[ -d "$path" ]]; then
-    ( cd "$path" && pwd -P )
-    return
-  fi
-  parent="$(dirname -- "$path")"
-  base="$(basename -- "$path")"
-  parent="$(canonicalize_path "$parent")"
-  if [[ "$parent" == "/" ]]; then
-    printf '%s\n' "/$base"
-  else
-    printf '%s\n' "$parent/$base"
-  fi
-}
-
-RELEASE_TAG_PATTERN='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
-if [[ ! "$VERSION" =~ $RELEASE_TAG_PATTERN ]]; then
-  echo "error: version must be a valid release tag such as v0.9.6-beta" >&2
-  exit 1
-fi
-
-# Resolve repo root from this script's location so the script works from any cwd.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
+COMMIT="$(git --no-optional-locks rev-parse HEAD)"
+SNAPSHOT="$(mktemp -d "${TMPDIR:-/tmp}/hermetiq-release.XXXXXXXX")"
+trap 'rm -rf -- "$SNAPSHOT"' EXIT
 
-SKILLS_ROOT="$REPO_ROOT/plugins/hermetiq/skills"
+# Read the version and both skill trees from the same commit that will be
+# tagged. Local manifest edits and untracked files cannot enter the archive.
+PATHS=(.claude-plugin .cursor-plugin plugins/hermetiq marketplace)
+SYMLINKS="$(git --no-optional-locks ls-tree -r "$COMMIT" -- "${PATHS[@]}" \
+  | awk '$1 == "120000" {print $0}')"
+if [[ -n "$SYMLINKS" ]]; then
+  echo "error: release files must not contain tracked symlinks:" >&2
+  echo "$SYMLINKS" >&2
+  exit 1
+fi
+git --no-optional-locks archive --format=tar "$COMMIT" -- "${PATHS[@]}" \
+  | tar -x -C "$SNAPSHOT"
+VERSION="$(python3 "$SCRIPT_DIR/check-plugin-version.py" --release-tag "$SNAPSHOT")"
+if (( $# )) && [[ "$1" != "$VERSION" ]]; then
+  echo "error: the only valid release tag for these manifests is $VERSION" >&2
+  exit 1
+fi
+python3 "$SCRIPT_DIR/check-skill-source.py" --root "$SNAPSHOT"
+
 TMP_ROOT="$REPO_ROOT/tmp"
 STAGE_DIR="$TMP_ROOT/release-$VERSION"
-SUPPORTED_SKILLS=("hermetiq")
-
-for skill in "${SUPPORTED_SKILLS[@]}"; do
-  if [[ ! -d "$SKILLS_ROOT/$skill" ]]; then
-    echo "error: skill source not found at $SKILLS_ROOT/$skill" >&2
-    exit 1
-  fi
-  skill_path="plugins/hermetiq/skills/$skill"
-  if ! git -C "$REPO_ROOT" cat-file -e "HEAD:$skill_path"; then
-    echo "error: skill is not tracked at HEAD: $skill_path" >&2
-    exit 1
-  fi
-  tracked_symlinks=$(git -C "$REPO_ROOT" ls-tree -r HEAD -- "$skill_path" \
-    | awk '$1 == "120000" { print $4 }')
-  if [[ -n "$tracked_symlinks" ]]; then
-    echo "error: release skills must not contain tracked symlinks:" >&2
-    echo "$tracked_symlinks" >&2
-    exit 1
-  fi
-done
-
-# Refuse symlinked deletion roots, then verify the normalized stage path is the
-# expected immediate child of this checkout's canonical tmp root. Delete the
-# literal checked path, never the resolved target of a symlink.
+ZIP_NAME="hermetiq-ai-plugin-$VERSION.zip"
+ARCHIVE="$STAGE_DIR/$ZIP_NAME"
 if [[ -L "$TMP_ROOT" ]]; then
   echo "error: refusing to use path because tmp root is a symlink: $TMP_ROOT" >&2
   exit 1
 fi
 if [[ -L "$STAGE_DIR" ]]; then
-  echo "error: refusing to recreate path because stage path is a symlink: $STAGE_DIR" >&2
+  echo "error: refusing to use path because stage path is a symlink: $STAGE_DIR" >&2
   exit 1
 fi
-CANONICAL_TMP_ROOT="$(canonicalize_path "$TMP_ROOT")"
-CANONICAL_STAGE_DIR="$(canonicalize_path "$STAGE_DIR")"
-EXPECTED_CANONICAL_STAGE="$CANONICAL_TMP_ROOT/release-$VERSION"
-if [[ "$CANONICAL_STAGE_DIR" != "$EXPECTED_CANONICAL_STAGE" ]]; then
-  echo "error: refusing to recreate stage path outside $CANONICAL_TMP_ROOT: $CANONICAL_STAGE_DIR" >&2
+if [[ -L "$ARCHIVE" || -d "$ARCHIVE" ]]; then
+  echo "error: expected a regular archive path: $ARCHIVE" >&2
   exit 1
 fi
-if [[ -e "$STAGE_DIR" ]]; then
-  echo "Recreating existing stage directory: $STAGE_DIR"
-  # BSD find has no GNU `-printf`, so list relative paths from inside the stage dir.
-  ( cd "$STAGE_DIR" && find . -mindepth 1 -maxdepth 2 -print ) \
-    | sed 's|^\./|  |' | sort
-fi
-rm -rf -- "$STAGE_DIR"
+
+# Always start a fresh ZIP so files removed from a prior build cannot linger.
+(
+  cd "$SNAPSHOT/plugins/hermetiq/skills"
+  zip -q "$SNAPSHOT/$ZIP_NAME" hermetiq/SKILL.md hermetiq/references/*.md
+)
 mkdir -p "$STAGE_DIR"
+mv "$SNAPSHOT/$ZIP_NAME" "$ARCHIVE"
+echo "Built $ARCHIVE from $COMMIT"
+unzip -l "$ARCHIVE"
 
-for skill in "${SUPPORTED_SKILLS[@]}"; do
-  skill_path="plugins/hermetiq/skills/$skill"
-  # Archive from HEAD so untracked files and symlinks cannot enter a release.
-  # Three stripped components turn plugins/hermetiq/skills/<skill> into
-  # the required top-level <skill>/ archive directory.
-  git -C "$REPO_ROOT" archive --format=tar HEAD -- "$skill_path" \
-    | tar -x -C "$STAGE_DIR" --strip-components=3
-  if [[ -d "$STAGE_DIR/$skill/evals" ]]; then
-    rm -rf -- "$STAGE_DIR/$skill/evals"
-  fi
-
-  if [[ "$skill" == "hermetiq" ]]; then
-    zip_name="hermetiq-ai-plugin-$VERSION.zip"
-  else
-    zip_name="hermetiq-$skill-$VERSION.zip"
-  fi
-
-  # Zip from inside the stage dir so each archive has one skill at its root.
-  ( cd "$STAGE_DIR" && zip -r "$zip_name" "$skill/" )
-  rm -rf -- "$STAGE_DIR/$skill"
-
-  echo
-  echo "Built: $STAGE_DIR/$zip_name"
-  echo
-  echo "Contents:"
-  unzip -l "$STAGE_DIR/$zip_name"
-done
-echo
-echo "Upload with:"
-echo "  gh release upload $VERSION \\"
-echo "    $STAGE_DIR/hermetiq-ai-plugin-$VERSION.zip \\"
-echo "    --repo Hermetiq/hermetiq-ai-plugin"
+if [[ "$PUBLISH" == true ]]; then
+  # A non-forced push refuses to move a tag already pointing elsewhere.
+  git push origin "$COMMIT:refs/tags/$VERSION"
+  gh release create "$VERSION" "$ARCHIVE" --verify-tag --generate-notes
+fi

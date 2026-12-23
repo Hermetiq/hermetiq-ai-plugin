@@ -370,158 +370,59 @@ Build-analysis skill files, relative to [`plugins/hermetiq/skills/hermetiq/`](pl
 | [`references/bazel-optimization.md`](plugins/hermetiq/skills/hermetiq/references/bazel-optimization.md) | Bazel flags and build graph patterns |
 | [`references/infrastructure-tuning.md`](plugins/hermetiq/skills/hermetiq/references/infrastructure-tuning.md) | Storage, worker, scheduler, and scaling guidance |
 | [`references/change-impact.md`](plugins/hermetiq/skills/hermetiq/references/change-impact.md) | Change-impact snapshots, tools, coverage verdicts, and CI setup |
-| [`evals/evals.json`](plugins/hermetiq/skills/hermetiq/evals/evals.json) | Behavior cases for tool selection, response contracts, availability, and mutations |
-| [`evals/canonical-mcp-catalog.json`](plugins/hermetiq/skills/hermetiq/evals/canonical-mcp-catalog.json) | Tool snapshot and prompt/resource allowlists |
+| [`SOURCE`](plugins/hermetiq/skills/hermetiq/SOURCE) | Upstream revision and SHA-256 checksum covering both published skill bundles |
 
-Repository tooling, relative to the repository root:
+## Updating the skill
 
-| File | Description |
-|---|---|
-| [`scripts/testdata/server-mcp-catalog.json.gz`](scripts/testdata/server-mcp-catalog.json.gz) | Compressed server fixture for deterministic validation |
-| [`scripts/testdata/server-mcp-catalog.provenance.json`](scripts/testdata/server-mcp-catalog.provenance.json) | Fixture source revision and checksum |
-| [`scripts/validate-mcp-catalog.py`](scripts/validate-mcp-catalog.py) | Catalog-to-skill drift validator |
-| [`scripts/sync-mcp-catalog.py`](scripts/sync-mcp-catalog.py) | Refresh both catalog snapshots from the server fixture |
-| [`scripts/diff-live-mcp-catalog.py`](scripts/diff-live-mcp-catalog.py) | Compare a live server's tool, prompt and resource lists with a catalog export |
-| [`scripts/build-release-zip.sh`](scripts/build-release-zip.sh) | Build skill-only release archives, excluding development evals |
+Edit the upstream Hermetiq skill source. The publisher opens a pull request
+with the [full skill](plugins/hermetiq/skills/hermetiq/), the shorter
+[Claude Directory skill](marketplace/claude-cloud/skills/hermetiq/), and their
+shared `SOURCE` record. Review the generated changes together. If guidance
+needs a correction, change it upstream and republish. The MCP catalog checks,
+Bazel guidance checks, and behavior evaluations run with the source.
+
+CI checks the layout of both skill directories and compares their contents
+with `SOURCE`. It refuses symlinks, unexpected files, missing files, and edits
+that change the checksum. The checksum detects drift. It does not authenticate
+the publisher, so review the source revision and proposed changes before merging.
 
 ## Release versioning
 
-The GitHub release tag and Claude marketplace plugin version identify different things:
+All Claude, Cursor, and OpenAI manifests share one version. A skill update
+raises the patch version. For a minor or major release, update the manifests
+together. Pull requests that change distributed files must increase the version
+relative to the current base branch.
 
-- A GitHub tag such as `v0.9.6-beta` identifies a repository snapshot and its
-  downloadable manual-install archives.
-- The SemVer in `plugins/hermetiq/.claude-plugin/plugin.json` and both version
-  fields in `.claude-plugin/marketplace.json` is Claude Code's update signal.
+Run this command to build the manual-install ZIP from the committed files at
+`HEAD` and check both published skills and all manifest versions.
 
-Changes under `plugins/hermetiq/` must increase the plugin SemVer in all three
-fields before release. Pull requests check synchronization and require an increase
-relative to the PR base with `scripts/check-plugin-version.py`.
+```bash
+scripts/build-release-zip.sh
+```
 
-Release reviewers must also check that a new GitHub tag does not reuse an earlier
-tag's plugin version and record both versions in the release notes. The version
-checker compares against a Git base ref; it does not inspect release tags.
+For manifest version `X.Y.Z`, the archive is
+`tmp/release-vX.Y.Z/hermetiq-ai-plugin-vX.Y.Z.zip`. An optional tag argument
+must match `vX.Y.Z`.
+
+To publish, check out the reviewed release commit and confirm that `origin`
+and the GitHub CLI point to the intended repository. The following command
+builds the archive, pushes the matching tag to `origin`, and creates a GitHub
+release with the ZIP attached. It refuses to move an existing tag.
+
+```bash
+scripts/build-release-zip.sh --publish
+```
 
 ## Developer validation
 
-From the repository root, use Python 3.12 (matching CI) and the bundled server
-fixture. These checks use only files included in this repository:
+Use Python 3.12 from the repository root. For a pull request, compare against
+an up-to-date `origin/main`.
 
 ```bash
-hermetiq_catalog="$(mktemp)"
-gzip -dc scripts/testdata/server-mcp-catalog.json.gz > "$hermetiq_catalog"
-python3 scripts/validate-mcp-catalog.py \
-  --server-catalog "$hermetiq_catalog" \
-  --server-provenance scripts/testdata/server-mcp-catalog.provenance.json
-python3 scripts/check-plugin-version.py
-python3 scripts/validate-bazel-guidance.py
+python3 scripts/check-skill-source.py
+python3 scripts/check-plugin-version.py --base-ref origin/main
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
-```
-
-For a plugin-changing PR, also run `python3 scripts/check-plugin-version.py --base-ref origin/main`
-against an up-to-date base ref. Match CI's manifest checks with:
-
-```bash
 npx --yes @anthropic-ai/claude-code@2.1.231 plugin validate --strict .claude-plugin/marketplace.json
 npx --yes @anthropic-ai/claude-code@2.1.231 plugin validate --strict plugins/hermetiq
+npx --yes @anthropic-ai/claude-code@2.1.231 plugin validate --strict marketplace/claude-cloud
 ```
-
-### Refresh the server fixture (maintainers)
-
-CI validates every distributable text file under `plugins/hermetiq/skills/**`
-and eval arguments against a compressed export of the Hermetiq MCP server
-catalog. The compact plugin catalog's `source`, `sourceRevision`, `server`,
-and `serverVersion` fields record its provenance.
-
-Before releasing, obtain a catalog export and its source revision from the
-server release process. Refresh both snapshots and verify them together:
-
-```bash
-python3 scripts/sync-mcp-catalog.py \
-  --server-catalog /path/to/exported-mcp-catalog.json \
-  --source-revision "<source-revision>"
-```
-
-The sync command replaces deployment-specific CI pipeline and step examples in
-catalog descriptions with neutral examples. Validate the resulting bundled export,
-whose checksum is recorded in the provenance file:
-
-```bash
-gzip -dc scripts/testdata/server-mcp-catalog.json.gz > /tmp/hermetiq-mcp-catalog.json
-python3 scripts/validate-mcp-catalog.py \
-  --server-catalog /tmp/hermetiq-mcp-catalog.json \
-  --server-provenance scripts/testdata/server-mcp-catalog.provenance.json
-```
-
-CI verifies that checksum and matches the source and revision to the compact
-catalog. Release maintainers must also confirm that the supplied export and
-revision match the intended server release.
-
-### Compare a live server with the catalog (maintainers)
-
-A catalog export describes a source revision, not what a deployed server
-serves. To confirm a running server matches it, save the results of the
-server's `tools/list`, `prompts/list`, `resources/list` and
-`resources/templates/list` calls from any MCP client as one JSON object with
-the keys `tools`, `prompts`, `resources` and `resource_templates`. Then compare
-that file with the export field by field:
-
-```bash
-python3 scripts/diff-live-mcp-catalog.py \
-  --live-catalog /path/to/live-mcp-lists.json \
-  --server-catalog /path/to/exported-mcp-catalog.json
-```
-
-The command compares every description, input schema, output schema and
-annotation, names each field that differs, and exits non-zero on any
-difference. Take the live lists from a fresh connection: a long-running client
-session can keep the tool list it read when it started.
-
-- To compare with the bundled fixture instead of the original export, expand
-  the fixture as shown above and add `--neutral-ci-examples`, which applies the
-  sync command's neutral CI examples to the live lists first.
-- A server can list tools that its catalog export leaves out. They are
-  reported but not compared unless `--server-source` names the server source
-  file that registers them; each one's name, description and parameter
-  descriptions must then appear in that file.
-
-### Run the live canary suite (maintainers)
-
-The canary suite needs Claude Code, an `ANTHROPIC_API_KEY` in the environment,
-and a disposable MCP test deployment provisioned with the suite's fixtures.
-It expects specific project names, telemetry states, and ConfigSets from
-[`evals.json`](plugins/hermetiq/skills/hermetiq/evals/evals.json), including
-**Local Demo** and **Local Dev**. One case creates a ConfigSet and Git commit in
-the `local-dev` project; use a new test ConfigSet name and request UUID for each
-run. The change-impact case needs the target graph service enabled on the test
-deployment and an `INVOCATION_ID` with no change-impact snapshot. Arbitrary production build IDs are not substitutes for these fixtures.
-
-Set `HERMETIQ_MCP_EVAL_URL` to that test deployment's reachable endpoint. The runner
-defaults to `http://127.0.0.1:5150/mcp`, but does not start a server or seed its data.
-This repository does not provide a complete server/fixture provisioning procedure.
-The runner supplies a URL without MCP authentication headers; its intended local
-test runtime has MCP authentication disabled. Keep that configuration confined to
-the isolated test environment. `ANTHROPIC_API_KEY` authenticates Claude, not the
-Hermetiq MCP connection.
-
-Load the API key using your normal secret-management workflow, then replace the
-placeholders below with the provisioned fixtures and the catalog matching the
-test server:
-
-```bash
-HERMETIQ_MCP_EVAL_URL=http://127.0.0.1:5150/mcp \
-BUILD_ID='<fixture build ID>' \
-INVOCATION_ID='<fixture invocation with profile and no miss groups or failed tests>' \
-FAILURE_INVOCATION_ID='<fixture invocation with a remote failure and failed actions>' \
-SIZECLASS_PROBE_INVOCATION_ID='<successful invocation with failed size-class probes>' \
-REMOTE_EXEC_INVOCATION_ID='<remote-capacity fixture invocation>' \
-LOCAL_INVOCATION_ID='<invocation with remote execution disabled>' \
-CONFIG_SET_NAME='<new test ConfigSet name>' REQUEST_ID='<new request UUID>' \
-python3 scripts/run-mcp-evals.py \
-  --server-catalog /path/to/test-server-catalog.json \
-  --output /tmp/hermetiq-skill-eval
-```
-
-The suite checks tool selection, response claims, and mutation handling. Use
-`--case CASE_ID` (repeatable) to select cases. The runner writes raw/scored JSON per
-case and an aggregate `run.json`, including prompts and tool results; it does not
-write the API key. Running the local unit tests above does not run this live suite.

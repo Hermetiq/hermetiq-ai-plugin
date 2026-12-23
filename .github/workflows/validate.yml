@@ -10,28 +10,16 @@ permissions:
   contents: read
 
 jobs:
-  mcp-catalog:
+  published-skill:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Expand the synchronized server fixture
-        run: >-
-          gzip --decompress --stdout
-          scripts/testdata/server-mcp-catalog.json.gz
-          > /tmp/server-mcp-catalog.json
-      - name: Validate every packaged skill and server catalog parity
-        run: >-
-          python3 scripts/validate-mcp-catalog.py
-          --server-catalog /tmp/server-mcp-catalog.json
-          --server-provenance scripts/testdata/server-mcp-catalog.provenance.json
-      - name: Run validator and eval-runner regression tests
-        run: >-
-          python3 -m unittest
-          scripts/test_validate_mcp_catalog.py
-          scripts/test_sync_mcp_catalog.py
-          scripts/test_diff_live_mcp_catalog.py
-          scripts/test_run_mcp_evals.py
-          -v
+      - name: Verify both published skills against SOURCE
+        run: python3 scripts/check-skill-source.py
+      - name: Check all plugin versions
+        run: python3 scripts/check-plugin-version.py
+      - name: Run packaging and validation tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
