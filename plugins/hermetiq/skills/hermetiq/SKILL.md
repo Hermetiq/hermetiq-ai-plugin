@@ -205,11 +205,19 @@ feature availability:
 - **Cache capture:** `summarize_cache_events` and unfiltered `group_cache_events`
   count every observed Action Cache lookup through rollups. `find_cache_events`
   returns retained evidence only; its `totalCount` is not the lookup count.
-  Hits normally have no event rows. Full capture keeps hits through the
-  `x-hermetiq-cache-capture: full` header or a project capture window and matching
-  pattern. Send the header on remote-cache requests with Bazel
-  `--remote_header=x-hermetiq-cache-capture=full`; `--bes_header` sends BEP upload
-  metadata and does not enable cache capture. Read `hitsRecorded` and
+  Lookups are recorded per build, for example from the compact execution log of
+  a build run with `--execution_log_compact_file` and
+  `--build_metadata=HERMETIQ_EXEC_LOG=analyze`. `totalActions` 0 means none were
+  recorded for that build, not that it had no misses. `get_cache_trends` counts
+  only builds with recorded lookups; state `data.summary.totalInvocations` with
+  any rate. The execution log has no lookup times, so an absent duration or one
+  listed in `unavailableFields` is not measured, never zero.
+  Hits normally have no event rows. Full capture keeps hits through a project
+  capture window and matching pattern, or on one build through both
+  `--build_metadata=HERMETIQ_CACHE_CAPTURE=full`, for lookups read from an
+  analyzed execution log, and `--remote_header=x-hermetiq-cache-capture=full`,
+  for lookups that the cache proxy records. What the proxy records first stays;
+  `--bes_header` does not enable cache capture. Read `hitsRecorded` and
   `captureNote`: true means at least some hits
   were kept, not that all hits were kept. A positive hit count with an empty hit
   list is expected under selective capture, not a broken pipeline.
@@ -225,7 +233,7 @@ feature availability:
   their name or local duration. Eligible cheap misses
   keep three examples per invocation and mnemonic, separately for internal/external
   targets; exclude patterns have their own example bucket.
-  Partial hit retention does not identify which full-capture header, project
+  Partial hit retention does not identify which full-capture request, project
   window or target pattern applied, or whether one covered the whole invocation.
   Do not infer that full capture was enabled or disabled from the row counts
   alone; inspect request/settings evidence before naming the mechanism.
@@ -249,7 +257,8 @@ feature availability:
   with `--build_metadata=HERMETIQ_EXEC_LOG=analyze`. Any `status` but
   `CACHE_MISS_CAUSES_STATUS_ANALYZED` means not measured. `sameInputs` misses
   match the baseline exactly, so the cache lacked the result; `notInBaseline`
-  misses are actions the baseline build did not run or log. One miss can have
+  misses are actions the baseline build did not run or log. A cause with `files`
+  set is a folder that holds that many changed source files. One miss can have
   several causes, so do not add counts across causes.
 - **Cache conclusions:** An improved AC lookup rate does not establish overall
   cache health; CAS rate is unavailable unless separately measured, and
@@ -364,6 +373,7 @@ feature availability:
   - Use one when the result will be shared or revisited; the direct health tools answer a one-off question without leaving a record.
   - Every call needs a `request_key`. Reuse the same key and scope only to retry a timeout; a cooldown or concurrency refusal returns `errorCode` and `retryAfterSeconds`.
   - Quote `report.verdict` with its window, and report `missing` and `coverage` beside it. Reopen a record with `get_barn_owl_investigation`; recover an `id` with `list_barn_owl_investigations`. Load `references/infrastructure-tuning.md` for the tool table and record fields.
+- **Worker sizing:** Start a new compatible workload with one pool on large instances without ISCC routing. Tune existing size classes in place first. See Worker and Scheduler Tuning in `references/infrastructure-tuning.md` for the resource, concurrency and scaling checks before changing the layout.
 - **Cost (`get_cost_summary`):** Quote the returned window, `fetchedAt`, currency, coverage, and `data.context.allocationScope`. Efficiency fields are unweighted time-step averages over the namespace scope, not pool utilization or exact idle dollar costs.
 
 ## Errors, Availability, and Mutation Safety

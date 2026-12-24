@@ -139,10 +139,12 @@ Key invocation-level tools:
   tail, because Bazel reports the failure at the end of the stream.
 
 ### CacheEvent
-A retained example or diagnostic record for an Action Cache lookup intercepted
-by Hermetiq's gRPC cache proxy. Rollups count every observed lookup; event rows
+A retained example or diagnostic record for an Action Cache lookup of a build
+that has its lookups recorded, for example from its compact execution log
+(`--execution_log_compact_file` and `--build_metadata=HERMETIQ_EXEC_LOG=analyze`).
+Rollups count every observed lookup; event rows
 are selective evidence, not a complete lookup log. Hits are normally counted
-without retaining rows. They are retained for the full-capture header or a
+without retaining rows. They are retained for a full-capture build or a
 project full-capture window and matching pattern. Expensive misses and included
 targets retain diagnostic rows. A mnemonic is eligible for cheap-miss sampling
 only with at least five timed remote executions over 24 hours and a p90 below
@@ -156,10 +158,11 @@ Eligible cheap misses retain three examples per invocation and mnemonic, split i
 with a separate excluded-target bucket. Do not infer eligibility from a local
 action duration or mnemonic name.
 
-Send the full-capture header on remote-cache requests using
-`--remote_header=x-hermetiq-cache-capture=full`. It is not BEP upload metadata:
-`--bes_header` does not enable cache capture. This request header is separate
-from the project full-capture window and matching pattern. The request header
+Request full capture with both `--build_metadata=HERMETIQ_CACHE_CAPTURE=full`,
+for lookups read from an analyzed execution log, and
+`--remote_header=x-hermetiq-cache-capture=full`, for lookups that the cache proxy
+records; `--bes_header` does not enable cache capture. This request is separate
+from the project full-capture window and matching pattern. It
 captures every lookup of that build across all targets; target-scoped full
 capture is configured only through the project full-capture window and pattern.
 
@@ -169,7 +172,7 @@ hits were kept rather than complete capture, and `captureNote` explains omitted
 evidence. Mixed capture can retain only some hits. Unfiltered `group_cache_events`
 uses rollups; per-event duration, reason, output or event-time filters restrict
 it to retained rows, so its filtered population can have zero hits by design.
-Partial hit rows do not identify whether a full-capture header, project window
+Partial hit rows do not identify whether a full-capture request, project window
 or target pattern caused retention, or whether capture covered the whole
 invocation. Inspect request/settings evidence before asserting any mechanism
 was enabled or disabled.
@@ -179,7 +182,8 @@ Key fields:
 - `actionMnemonic` — Action type (CppCompile, Javac, etc.)
 - `digestHash` / `digestSize` — Content-addressed Action identifier and declared
   serialized Action size; summed lookup sizes are not transferred CAS bytes
-- `durationMicros` — Cache lookup latency
+- `durationMicros` — Cache lookup latency. A lookup read from an execution log
+  has no `durationMicros`: its lookup time was not measured, not zero
 - `CacheMissAnalysis.reason` — Why the lookup missed when `includeMissAnalysis=true`:
   - `NEVER_CACHED` — No prior tracked hit for this action in the action-fingerprint history; an
     expected cold start only when `summarize_cache_events` `data.workloadHistory.priorExposure`
@@ -411,7 +415,11 @@ Profile bottleneck glossary:
 - `data.aggregations.byMnemonic` — Per-action-type breakdown
 - `data.aggregations.byInstance` — Per-cache-instance breakdown
 - `data.aggregations.topMissTargets` — Targets with most misses
-- `data.aggregations.slowestActions` — Highest cache lookup latency
+- `data.aggregations.slowestActions` — Highest cache lookup latency. This list, the
+  duration totals and `durationPercentiles` are absent or empty when lookup times were
+  not measured
+- `data.aggregations.totalActions` 0 means no lookups were recorded for the build, so its
+  hit rate is not measured
 - `data.aggregations.byMissReason` — Count per reason category
 
 ### CacheTrends (cross-build, time-windowed)
@@ -419,7 +427,9 @@ Every `hitRate` and `byteHitRate` in this payload — `summary`, `buckets`, `byM
 `topMissTargets`, and the heatmap — is a fraction from 0 to 1, matching
 `summarize_cache_events` and `group_cache_events`. `data.digestReuse.reuseRatePct`
 remains a percentage from 0 to 100 because the unit is explicit in its field name.
-- `data.summary` — Total lookups, hit rate, average latency over the period
+- `data.summary` — Total lookups, hit rate, average latency over the period, and
+  `totalInvocations`, the number of builds with recorded lookups that the figures cover.
+  Average latency and daily percentiles listed in `unavailableFields` were not measured
 - `data.summary.hitRateChange` — change in the hit-rate fraction against the immediately
   preceding window of the same length (`0.05` means +5 percentage points); absent when either
   window recorded no lookups
@@ -899,10 +909,13 @@ Keeps workers assigned to the same Bazel invocation for a configured duration. B
 file cache locality and reduced storage reads. Tradeoff: can cause load imbalance.
 
 #### Size Class Routing
-The **Initial Size Class Cache** stores per-action-type execution statistics. The scheduler
-learns which worker size class is optimal per action type:
-- Small compilations → small workers (cheaper)
-- Large linking → large workers (faster)
+The **Initial Size Class Cache** (ISCC) records execution times and outcomes by
+command digest and platform within an instance. The feedback-driven analyzer
+uses that history to choose a starting class. A failure on a smaller class
+retries on the largest. Each class has its own queue. The analyzer cannot
+redirect queued work just because another class has idle slots. Check the
+effective router and analyzer before attributing placement to ISCC. Enabling
+the store alone does not establish that a platform uses multiple classes.
 
 #### Task Deduplication
 Separates **operations** (client-visible, tied to invocations) from **tasks** (actual work).
