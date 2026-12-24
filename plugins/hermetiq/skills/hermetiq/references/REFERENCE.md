@@ -73,7 +73,9 @@
   Bazel flags it needs; otherwise it records failures, so `result="success"` legitimately
   returns 0 rows on a build that executed thousands of actions. Use `find_remote_actions`
   for successful remote executions. On a build without remote execution, with the setting
-  off, successful actions are not recorded anywhere.
+  off, neither tool returns its successful actions, but the trace profile and critical
+  path can still hold their mnemonics, labels and timings. Check
+  `get_invocation` (`data.profile`) and `get_critical_path_trends` for that evidence.
   In `find_actions` and `get_action_execution`, missing startTime/endTime means
   duration is omitted with `durationStatus="unavailable"`. A successful Buildbarn
   execution can precede a Bazel download failure; its time is not that failure
