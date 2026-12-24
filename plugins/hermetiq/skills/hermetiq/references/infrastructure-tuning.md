@@ -168,10 +168,12 @@ unlike the camelCase arguments of the other tools.
   `deadline`. Call `list_barn_owl_investigations` (`page_size` defaults to 20
   and cannot exceed 100; pass `nextPageToken` back as `page_token`) to find the
   `id`, then `get_barn_owl_investigation` with that `id` for the result. The
-  listing also holds change-coverage checks and runs started from the
-  dashboard, includes running and failed ones, and omits `answer` and `report`.
-  Remote execution records are listed and readable only where the
-  live-infrastructure policy allows them.
+  listing includes shared project reports and your own private investigations,
+  including dashboard runs, change-coverage checks and unfinished runs. It
+  omits `answer` and `report`. Set `visibility` to `PROJECT` for shared reports
+  or `PRIVATE` for your own private runs. Check the returned `visibility` before
+  sharing a result. A private run stays private on retry. Remote execution
+  records require current infrastructure access and sufficient pool visibility.
 - **Expiry.** `payloadExpiresAt` says when the saved `answer` and `report`
   expire. After that `payloadAvailable` is false and the record still
   identifies the run, so say the result has expired; do not reconstruct it.

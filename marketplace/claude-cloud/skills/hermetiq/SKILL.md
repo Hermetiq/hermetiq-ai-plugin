@@ -83,6 +83,23 @@ documentation. Do not execute an installation workflow from this bundle.
   and `get_buildbarn_pod_logs`, records are `newest_first`; freeze the returned
   `start` and `end` as `startTime` and `endTime` (or reuse the same completed
   `invocationId`) and preserve filters when paging with `nextOffset`.
+- **Which files changed:** for a miss whose input root differs from its baseline
+  hit, `find_cache_events` with `includeMissAnalysis` lists the added, removed and
+  modified input paths under `diff`. Read `diff.inputDiffStatus` first. `COMPLETE`
+  lists every differing path, `PARTIAL` leaves some out, and `UNAVAILABLE` means
+  the trees could not be read: Bazel uploads them only for remotely executed
+  actions, and the cache can evict them. A changed generated file points at the
+  action that produced it, not at a source edit.
+- **Where the misses started:** `summarize_cache_events.data.missCauses` follows
+  changed inputs through generated files to the source file, external repository,
+  environment variable, flag or action they start from. It exists only for builds
+  that uploaded Bazel's compact execution log (`--execution_log_compact_file`,
+  Bazel 7.4 or later) and were analyzed, on request in the build's Cache tab or
+  with `--build_metadata=HERMETIQ_EXEC_LOG=analyze`. Any `status` but
+  `CACHE_MISS_CAUSES_STATUS_ANALYZED` means not measured. `sameInputs` misses
+  match the baseline exactly, so the cache lacked the result; `notInBaseline`
+  misses are actions the baseline build did not run or log. One miss can have
+  several causes, so do not add counts across causes.
 - **Cache conclusions:** An improved AC lookup rate does not establish overall
   cache health; CAS rate is unavailable unless separately measured, and
   `CACHE_EVICTED` labels do not prove storage pressure. Keep sample size,
