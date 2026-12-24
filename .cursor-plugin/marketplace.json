@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Hermetiq build intelligence for Bazel",
-    "version": "2.0.1"
+    "version": "2.0.2"
   },
   "plugins": [
     {

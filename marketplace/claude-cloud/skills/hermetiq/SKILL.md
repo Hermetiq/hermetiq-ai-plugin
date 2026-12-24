@@ -98,7 +98,8 @@ documentation. Do not execute an installation workflow from this bundle.
   with `--build_metadata=HERMETIQ_EXEC_LOG=analyze`. Any `status` but
   `CACHE_MISS_CAUSES_STATUS_ANALYZED` means not measured. `sameInputs` misses
   match the baseline exactly, so the cache lacked the result; `notInBaseline`
-  misses are actions the baseline build did not run or log. One miss can have
+  misses are actions the baseline build did not run or log. A cause with `files`
+  set is a folder that holds that many changed source files. One miss can have
   several causes, so do not add counts across causes.
 - **Cache conclusions:** An improved AC lookup rate does not establish overall
   cache health; CAS rate is unavailable unless separately measured, and
