@@ -27,6 +27,7 @@ class ReleaseZipTest(unittest.TestCase):
         self.skill = self.root / "plugins/hermetiq/skills/hermetiq"
         self.stage = self.root / "tmp" / f"release-{self.tag}"
         self.archive = self.stage / f"hermetiq-ai-plugin-{self.tag}.zip"
+        self.latest = self.stage / "hermetiq-ai-plugin-latest.zip"
         self.git("init", "-b", "main")
         self.git("config", "user.name", "Release Test")
         self.git("config", "user.email", "release-test@example.invalid")
@@ -65,7 +66,8 @@ class ReleaseZipTest(unittest.TestCase):
         self.manifest.write_text("{}")
         (self.skill / "SKILL.md").write_text("unstaged")
         self.build()
-        self.assertEqual(list(self.stage.glob("*.zip")), [self.archive])
+        self.assertEqual(set(self.stage.glob("*.zip")), {self.archive, self.latest})
+        self.assertEqual(self.latest.read_bytes(), self.archive.read_bytes())
         with zipfile.ZipFile(self.archive) as archive:
             expected = {"hermetiq/SKILL.md"} | {
                 f"hermetiq/references/{path.name}" for path in (self.skill / "references").glob("*.md")
@@ -86,7 +88,7 @@ class ReleaseZipTest(unittest.TestCase):
         )
         self.assertEqual(
             self.gh_log.read_text().splitlines(),
-            ["release", "create", self.tag, str(self.archive), "--verify-tag", "--generate-notes"],
+            ["release", "create", self.tag, str(self.archive), str(self.latest), "--verify-tag", "--generate-notes"],
         )
 
     def test_publish_refuses_to_move_an_existing_tag(self):
@@ -131,6 +133,7 @@ class ReleaseZipTest(unittest.TestCase):
             (self.stage, self.sandbox / "outside", "stage path is a symlink"),
             (self.stage, self.root / "tmp/sibling", "stage path is a symlink"),
             (self.archive, self.sandbox / "other", "regular archive path"),
+            (self.latest, self.sandbox / "alias-target", "regular archive path"),
             (self.root / "tmp", self.sandbox / "outside-tmp", "tmp root is a symlink"),
         ):
             with self.subTest(path=path, target=target):
