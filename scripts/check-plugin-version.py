@@ -81,18 +81,26 @@ def manifest_versions(root: Path) -> tuple[str, ...]:
     try:
         plugin_version = plugin["version"]
         metadata_version = marketplace["metadata"]["version"]
+        cursor_version = load_json(root / ".cursor-plugin/marketplace.json")["metadata"]["version"]
+        other_versions = tuple(
+            load_json(root / path)["version"]
+            for path in (
+                "plugins/hermetiq/.cursor-plugin/plugin.json",
+                "marketplace/openai/plugin.json",
+                "marketplace/claude-cloud/.claude-plugin/plugin.json",
+            )
+        )
         entries = marketplace["plugins"]
         next(entry for entry in entries if entry["name"] == "hermetiq")
         entry_versions = tuple(entry["version"] for entry in entries)
     except (KeyError, StopIteration, TypeError) as error:
         raise CheckError(f"missing Hermetiq version field: {error}") from error
-    versions = (plugin_version, metadata_version, *entry_versions)
+    versions = (plugin_version, metadata_version, *entry_versions, cursor_version, *other_versions)
     if not all(isinstance(version, str) for version in versions):
         raise CheckError("all Hermetiq version fields must be strings")
     if len(set(versions)) != 1:
         raise CheckError(
-            "plugin.json version, marketplace metadata.version, and every "
-            f"marketplace plugin version must match (found {versions})"
+            f"all plugin and marketplace versions must match (found {versions})"
         )
     SemVer.parse(plugin_version)
     return versions
@@ -100,7 +108,7 @@ def manifest_versions(root: Path) -> tuple[str, ...]:
 
 def git(*arguments: str) -> str:
     completed = subprocess.run(
-        ["git", *arguments],
+        ["git", "--no-optional-locks", *arguments],
         cwd=REPO_ROOT,
         text=True,
         capture_output=True,
@@ -138,9 +146,17 @@ def main() -> int:
             "HEAD, while version precedence compares directly with this ref"
         ),
     )
+    parser.add_argument(
+        "--release-tag", type=Path, metavar="ARCHIVE",
+        help="print the tag derived from the synchronized manifests in a release archive",
+    )
     arguments = parser.parse_args()
 
     try:
+        if arguments.release_tag:
+            version, *_ = manifest_versions(arguments.release_tag)
+            print(f"v{version}")
+            return 0
         plugin_version, *_ = manifest_versions(REPO_ROOT)
         if not arguments.base_ref:
             print(f"plugin versions are synchronized at {plugin_version}")
@@ -149,7 +165,10 @@ def main() -> int:
         merge_base = git("merge-base", arguments.base_ref, "HEAD").strip()
         base_commit = git("rev-parse", f"{arguments.base_ref}^{{commit}}").strip()
         changed_files = set(git("diff", "--name-only", merge_base).splitlines())
-        plugin_changed = any(path.startswith("plugins/hermetiq/") for path in changed_files)
+        plugin_changed = any(
+            path.startswith(("plugins/hermetiq/", "marketplace/claude-cloud/", "marketplace/openai/"))
+            for path in changed_files
+        )
         if not plugin_changed:
             print(f"no distributable plugin changes; version remains {plugin_version}")
             return 0
@@ -157,7 +176,7 @@ def main() -> int:
         missing = REQUIRED_VERSION_FILES - changed_files
         if missing:
             raise CheckError(
-                "changes under plugins/hermetiq/ must update both version manifests; "
+                "distributable changes must update both version manifests; "
                 f"missing: {', '.join(sorted(missing))}"
             )
 

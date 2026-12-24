@@ -26,10 +26,10 @@
   `ciPipeline`, `ciWorkflow`, `ciJobName`, `ciStepKey`; a build without CI context never
   matches a CI filter). They accept no `pattern` or `users`: filter builds by those with
   `list_invocations`. Do not construct protobuf filter or aggregation objects.
-- **Server Prompts Catalog:** The MCP server exposes 21 capability-gated workflow prompts
+- **Server Prompts Catalog:** The MCP server exposes 25 capability-gated workflow prompts
   (`prompts/get` renders instructions; it does not execute tool calls):
   - `invocation_id`: `analyze_invocation`, `debug_cache_misses`, `explain_change_impact`,
-    `investigate_failure`, `test_failures`
+    `find_cache_key_changes`, `investigate_failure`, `test_failures`
   - Optional `invocation_id` + `lookback`: `diagnose_exec_environment`
   - Optional `invocation_id` + `time_range`: `infra_health`
   - `time_range`: `cost_analysis`
@@ -41,6 +41,11 @@
     `investigate_test_duration_regression`, `investigate_test_performance`
   - `store` + `time_range`: `analyze_storage_config`
   - `store` + `lookback`: `storage_optimization`
+  - Optional `pool`, `target_label`, `lookback`: `diagnose_worker_contention`
+  - Required `pool` and `change_time` plus optional `lookback`, `window`:
+    `review_capacity_change`
+  - Required `change` plus optional `target_label`, `ci_step`, `metric`, `control`,
+    `lookback`: `evaluate_change`
   - `directory`: `setup_hermetiq_bazel`
   Project-window prompts take `lookback` (not `time_range`), and no prompt accepts
   `project_id` or `platform_name`.
@@ -63,9 +68,14 @@
   `group_remote_actions` groups one invocation's remote actions by target and mnemonic before
   individual rows are requested; its `distinctWorkers` counts worker nodes, not pods, so read
   `workerPod` from `find_remote_actions` to see which pods ran the actions.
-- `find_actions` reads the Bazel-reported action stream, which in practice records only
-  failures, so `result="success"` legitimately returns 0 rows on a build that executed
-  thousands of actions. Use `find_remote_actions` for successful remote executions.
+- `find_actions` reads the Bazel-reported action stream. It records successful actions
+  only when the project's Store Successful Actions setting is on and the build sets the
+  Bazel flags it needs; otherwise it records failures, so `result="success"` legitimately
+  returns 0 rows on a build that executed thousands of actions. Use `find_remote_actions`
+  for successful remote executions. On a build without remote execution, with the setting
+  off, neither tool returns its successful actions, but the trace profile and critical
+  path can still hold their mnemonics, labels and timings. Check
+  `get_invocation` (`data.profile`) and `get_critical_path_trends` for that evidence.
   In `find_actions` and `get_action_execution`, missing startTime/endTime means
   duration is omitted with `durationStatus="unavailable"`. A successful Buildbarn
   execution can precede a Bazel download failure; its time is not that failure

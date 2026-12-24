@@ -20,6 +20,7 @@ class MarketplacePackageTest(unittest.TestCase):
                 self.assertIn("plugin.json", names)
                 self.assertIn("skills/hermetiq/SKILL.md", names)
                 self.assertIn("assets/icon.png", names)
+                self.assertNotIn("skills/hermetiq/SOURCE", names)
                 self.assertFalse(any("evals/" in name or name.startswith((".claude-plugin/", ".cursor-plugin/")) for name in names))
                 mcp = json.loads(archive.read("mcp.json"))
                 server = mcp["mcpServers"]["hermetiq"]

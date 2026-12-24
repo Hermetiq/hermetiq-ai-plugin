@@ -234,6 +234,23 @@ feature availability:
   Duration, reason, output and event-time filters can restrict groups to retained
   rows; zero hits in that filtered population does not negate unfiltered hits.
   Lookup byte counts sum requested Action digest sizes, not CAS/network traffic.
+- **Which files changed:** for a miss whose input root differs from its baseline
+  hit, `find_cache_events` with `includeMissAnalysis` lists the added, removed and
+  modified input paths under `diff`. Read `diff.inputDiffStatus` first. `COMPLETE`
+  lists every differing path, `PARTIAL` leaves some out, and `UNAVAILABLE` means
+  the trees could not be read: Bazel uploads them only for remotely executed
+  actions, and the cache can evict them. A changed generated file points at the
+  action that produced it, not at a source edit.
+- **Where the misses started:** `summarize_cache_events.data.missCauses` follows
+  changed inputs through generated files to the source file, external repository,
+  environment variable, flag or action they start from. It exists only for builds
+  that uploaded Bazel's compact execution log (`--execution_log_compact_file`,
+  Bazel 7.4 or later) and were analyzed, on request in the build's Cache tab or
+  with `--build_metadata=HERMETIQ_EXEC_LOG=analyze`. Any `status` but
+  `CACHE_MISS_CAUSES_STATUS_ANALYZED` means not measured. `sameInputs` misses
+  match the baseline exactly, so the cache lacked the result; `notInBaseline`
+  misses are actions the baseline build did not run or log. One miss can have
+  several causes, so do not add counts across causes.
 - **Cache conclusions:** An improved AC lookup rate does not establish overall
   cache health; CAS rate is unavailable unless separately measured, and
   `CACHE_EVICTED` labels do not prove storage pressure. Keep sample size,
@@ -318,7 +335,7 @@ feature availability:
 ### 3. Failures, Retried Timeouts, and Test Verdicts
 
 - **Failed actions (`find_actions(result="failed")`):**
-  - `find_actions` reads Bazel's failure stream (`result="success"` returns 0 rows on normal builds; use `find_remote_actions` for successful remote executions).
+  - `find_actions` reads Bazel's reported actions. They include successful actions only when the project's Store Successful Actions setting is on and the build sets the Bazel flags it needs; otherwise `result="success"` returns 0 rows on normal builds. Use `find_remote_actions` for successful remote executions. On a build without remote execution, with the setting off, neither tool returns its successful actions, but `get_invocation` (`data.profile`) and `get_critical_path_trends` can still show their mnemonics, labels and timings from the trace profile and critical path.
   - Always read `data.aggregations` before paging individual rows.
   - Invocation `totalExecutions` and `internalExecutions` are work counters, not counts of failed actions. A no-workers error with zero remote executions does not mean every internal action failed. Use failure-reader counts and disclose their coverage.
   - **Distinguish timeout symptoms from retry success:** Empty stderr together with a single `byStatusCode` of gRPC `4` (`DEADLINE_EXCEEDED`) and clamped `durationStats` min/max supports investigating a configured timeout. These symptoms do not prove a size-class probe or a successful retry; confirm the recorded timeout and retry evidence before assigning that cause.

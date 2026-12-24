@@ -4,7 +4,10 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SKILLS_ROOT = REPO_ROOT / "plugins" / "hermetiq" / "skills"
+SKILL_ROOTS = (
+    REPO_ROOT / "plugins/hermetiq/skills",
+    REPO_ROOT / "marketplace/claude-cloud/skills",
+)
 
 COMMAND_END = r"(?=[\s`.,;:)]|$)"
 ENABLED_ALL = r"--all(?:=(?i:true|t|1))?" + COMMAND_END
@@ -84,8 +87,9 @@ class DocumentationSafetyTest(unittest.TestCase):
 
     def test_customer_facing_skills_have_no_destructive_wildcards(self):
         failures = []
-        for path in sorted(SKILLS_ROOT.rglob("*.md")):
-            failures.extend(documentation_safety_failures(path))
+        for root in SKILL_ROOTS:
+            for path in sorted(root.rglob("*.md")):
+                failures.extend(documentation_safety_failures(path))
 
         self.assertEqual([], failures, "\n".join(failures))
 

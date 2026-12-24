@@ -31,5 +31,5 @@ conversation history or send it to another service.
 - [Privacy policy](https://www.hermetiq.com/privacy-policy)
 - [Terms of service](https://www.hermetiq.com/terms-of-service)
 
-The full plugin, including the GKE installation skill, remains available in
-the repository's `plugins/hermetiq` directory.
+The full plugin is available in [`plugins/hermetiq`](../../plugins/hermetiq/).
+Both skills are generated from the same [upstream source](../../README.md#updating-the-skill).
