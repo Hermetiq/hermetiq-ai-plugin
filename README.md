@@ -160,7 +160,10 @@ any trailing slash; see [Self-hosted / on-prem](#self-hosted--on-prem).
 
 ### 3. Package and upload the skills
 
-For a new checkout:
+[Download the latest skill ZIP](https://github.com/Hermetiq/hermetiq-ai-plugin/releases/latest/download/hermetiq-ai-plugin-latest.zip)
+for Claude Desktop. You can upload the downloaded file directly.
+
+To build your own ZIP from a new checkout instead, run
 
 ```bash
 git clone https://github.com/Hermetiq/hermetiq-ai-plugin
@@ -176,7 +179,7 @@ In Claude Desktop:
 
 1. Go to **Customize > Skills**.
 2. Click **+** > **Create skill** > **Upload a skill**.
-3. Upload `hermetiq.zip` and enable it.
+3. Upload the downloaded or locally built ZIP and enable the skill.
 
 Ask to use the skills by name, for example, "Use the hermetiq skill to analyze my
 latest build." The `/hermetiq:hermetiq` namespace applies to the Claude Code
@@ -267,28 +270,21 @@ above follows `main`, while a marketplace pinned to a release tag stays on that 
 
 ### Claude Desktop and Codex manual installs
 
-The uploaded or copied skills must be refreshed separately. From the root of
-your existing repository clone, on the `main` branch, fetch the latest changes:
+In **Claude Desktop**, [download or build the new ZIP](#3-package-and-upload-the-skills).
+Replace the previous upload in **Customize > Skills** and enable the updated skill.
+
+For a manual **Codex** install, update your clone on the `main` branch and
+replace the installed skill contents from the repository root.
 
 ```bash
 git pull --ff-only origin main
-```
-
-**Claude Desktop:** Rebuild the ZIP files with the
-[packaging commands](#3-package-and-upload-the-skills), running them from
-`plugins/hermetiq/skills/`. Replace the previous uploads in **Customize > Skills**
-and enable the updated skills.
-
-**Codex:** From the repository root, replace the installed skill contents:
-
-```bash
 rsync -a --delete plugins/hermetiq/skills/hermetiq/ ~/.agents/skills/hermetiq/
 ```
 
 If your existing installation uses `~/.codex/skills`, substitute that destination
-in both commands. These commands overwrite local edits and remove files no longer
-shipped in those two skill folders; keep customizations elsewhere before updating.
-Restart Codex if the updated skills do not appear.
+in the `rsync` command. Save customizations elsewhere first. This command
+overwrites local edits and removes files no longer shipped in the skill folder.
+Restart Codex if the updated skill does not appear.
 
 ## Usage
 
@@ -400,14 +396,19 @@ Run this command to build the manual-install ZIP from the committed files at
 scripts/build-release-zip.sh
 ```
 
-For manifest version `X.Y.Z`, the archive is
-`tmp/release-vX.Y.Z/hermetiq-ai-plugin-vX.Y.Z.zip`. An optional tag argument
-must match `vX.Y.Z`.
+For manifest version `X.Y.Z`, the script writes two identical files in
+`tmp/release-vX.Y.Z/`. Keep both names on every release so the permanent
+download link continues to work.
+
+- `hermetiq-ai-plugin-vX.Y.Z.zip` pins the download to this version.
+- `hermetiq-ai-plugin-latest.zip` lets GitHub serve the [latest release](https://github.com/Hermetiq/hermetiq-ai-plugin/releases/latest/download/hermetiq-ai-plugin-latest.zip).
+
+An optional tag argument must match `vX.Y.Z`.
 
 To publish, check out the reviewed release commit and confirm that `origin`
 and the GitHub CLI point to the intended repository. The following command
 builds the archive, pushes the matching tag to `origin`, and creates a GitHub
-release with the ZIP attached. It refuses to move an existing tag.
+release with both ZIPs attached. It refuses to move an existing tag.
 
 ```bash
 scripts/build-release-zip.sh --publish

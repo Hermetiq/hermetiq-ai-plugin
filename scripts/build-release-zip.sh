@@ -43,6 +43,8 @@ TMP_ROOT="$REPO_ROOT/tmp"
 STAGE_DIR="$TMP_ROOT/release-$VERSION"
 ZIP_NAME="hermetiq-ai-plugin-$VERSION.zip"
 ARCHIVE="$STAGE_DIR/$ZIP_NAME"
+LATEST_NAME="hermetiq-ai-plugin-latest.zip"
+LATEST="$STAGE_DIR/$LATEST_NAME"
 if [[ -L "$TMP_ROOT" ]]; then
   echo "error: refusing to use path because tmp root is a symlink: $TMP_ROOT" >&2
   exit 1
@@ -51,10 +53,12 @@ if [[ -L "$STAGE_DIR" ]]; then
   echo "error: refusing to use path because stage path is a symlink: $STAGE_DIR" >&2
   exit 1
 fi
-if [[ -L "$ARCHIVE" || -d "$ARCHIVE" ]]; then
-  echo "error: expected a regular archive path: $ARCHIVE" >&2
-  exit 1
-fi
+for destination in "$ARCHIVE" "$LATEST"; do
+  if [[ -L "$destination" || -d "$destination" ]]; then
+    echo "error: expected a regular archive path: $destination" >&2
+    exit 1
+  fi
+done
 
 # Always start a fresh ZIP so files removed from a prior build cannot linger.
 (
@@ -62,12 +66,15 @@ fi
   zip -q "$SNAPSHOT/$ZIP_NAME" hermetiq/SKILL.md hermetiq/references/*.md
 )
 mkdir -p "$STAGE_DIR"
+# GitHub's releases/latest/download URL requires the same asset name on every release.
+cp "$SNAPSHOT/$ZIP_NAME" "$SNAPSHOT/$LATEST_NAME"
 mv "$SNAPSHOT/$ZIP_NAME" "$ARCHIVE"
-echo "Built $ARCHIVE from $COMMIT"
+mv "$SNAPSHOT/$LATEST_NAME" "$LATEST"
+echo "Built $ARCHIVE and $LATEST from $COMMIT"
 unzip -l "$ARCHIVE"
 
 if [[ "$PUBLISH" == true ]]; then
   # A non-forced push refuses to move a tag already pointing elsewhere.
   git push origin "$COMMIT:refs/tags/$VERSION"
-  gh release create "$VERSION" "$ARCHIVE" --verify-tag --generate-notes
+  gh release create "$VERSION" "$ARCHIVE" "$LATEST" --verify-tag --generate-notes
 fi
