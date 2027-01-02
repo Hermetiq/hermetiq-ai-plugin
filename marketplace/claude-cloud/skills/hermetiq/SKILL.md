@@ -94,12 +94,21 @@ documentation. Do not execute an installation workflow from this bundle.
   changed inputs through generated files to the source file, external repository,
   environment variable, flag or action they start from. It exists only for builds
   that uploaded Bazel's compact execution log (`--execution_log_compact_file`,
-  Bazel 7.4 or later) and were analyzed, on request in the build's Cache tab or
-  with `--build_metadata=HERMETIQ_EXEC_LOG=analyze`. Any `status` but
+  Bazel 7.4 or later) and were analyzed, when the build finished or on request
+  in its Cache tab. Any `status` but
   `CACHE_MISS_CAUSES_STATUS_ANALYZED` means not measured. `sameInputs` misses
   match the baseline exactly, so the cache lacked the result; `notInBaseline`
-  misses are actions the baseline build did not run or log. One miss can have
-  several causes, so do not add counts across causes.
+  misses and `NEW_ACTION` causes are actions that no compared log has: they are
+  new, or their outputs were already up to date in those builds, because Bazel
+  does not log an action that it had no reason to run. For the same reason a
+  `GENERATED_FILE` cause means that the action that wrote the file could not be
+  compared. It is no evidence of a non-deterministic action; only
+  `NOT_REPRODUCIBLE` is. A cause with `files` set is a folder that holds that many
+  changed source files. An external repository cause named
+  `external/<repository>/<path>` is one changed file in it. `inChange: true` marks
+  a file that the build's own change edited, and appears only when
+  `change.baselineAtBase` is true. Never read a cause without it as outside the
+  change. One miss can have several causes, so do not add counts across causes.
 - **Cache conclusions:** An improved AC lookup rate does not establish overall
   cache health; CAS rate is unavailable unless separately measured, and
   `CACHE_EVICTED` labels do not prove storage pressure. Keep sample size,

@@ -205,11 +205,20 @@ feature availability:
 - **Cache capture:** `summarize_cache_events` and unfiltered `group_cache_events`
   count every observed Action Cache lookup through rollups. `find_cache_events`
   returns retained evidence only; its `totalCount` is not the lookup count.
-  Hits normally have no event rows. Full capture keeps hits through the
-  `x-hermetiq-cache-capture: full` header or a project capture window and matching
-  pattern. Send the header on remote-cache requests with Bazel
-  `--remote_header=x-hermetiq-cache-capture=full`; `--bes_header` sends BEP upload
-  metadata and does not enable cache capture. Read `hitsRecorded` and
+  Lookups are recorded per build, for example from the compact execution log of
+  a build run with `--execution_log_compact_file`. A project set to opt-in per
+  build also needs `--build_metadata=HERMETIQ_EXEC_LOG=analyze`, and one with
+  execution log analysis off records none. On Hermetiq Cloud, `get_hermetiq_setup`
+  returns the flags for the selected project (`executionLog` block).
+  `totalActions` 0 means none were
+  recorded for that build, not that it had no misses. `get_cache_trends` counts
+  only builds with recorded lookups; state `data.summary.totalInvocations` with
+  any rate. The execution log has no lookup times, so an absent duration or one
+  listed in `unavailableFields` is not measured, never zero.
+  Hits normally have no event rows. Full capture keeps hits through a project
+  capture window and matching pattern, or on one build through
+  `--build_metadata=HERMETIQ_CACHE_CAPTURE=full`, when its execution log is
+  analyzed. `--bes_header` does not enable cache capture. Read `hitsRecorded` and
   `captureNote`: true means at least some hits
   were kept, not that all hits were kept. A positive hit count with an empty hit
   list is expected under selective capture, not a broken pipeline.
@@ -225,7 +234,7 @@ feature availability:
   their name or local duration. Eligible cheap misses
   keep three examples per invocation and mnemonic, separately for internal/external
   targets; exclude patterns have their own example bucket.
-  Partial hit retention does not identify which full-capture header, project
+  Partial hit retention does not identify which full-capture request, project
   window or target pattern applied, or whether one covered the whole invocation.
   Do not infer that full capture was enabled or disabled from the row counts
   alone; inspect request/settings evidence before naming the mechanism.
@@ -245,12 +254,21 @@ feature availability:
   changed inputs through generated files to the source file, external repository,
   environment variable, flag or action they start from. It exists only for builds
   that uploaded Bazel's compact execution log (`--execution_log_compact_file`,
-  Bazel 7.4 or later) and were analyzed, on request in the build's Cache tab or
-  with `--build_metadata=HERMETIQ_EXEC_LOG=analyze`. Any `status` but
+  Bazel 7.4 or later) and were analyzed, when the build finished or on request
+  in its Cache tab. Any `status` but
   `CACHE_MISS_CAUSES_STATUS_ANALYZED` means not measured. `sameInputs` misses
   match the baseline exactly, so the cache lacked the result; `notInBaseline`
-  misses are actions the baseline build did not run or log. One miss can have
-  several causes, so do not add counts across causes.
+  misses and `NEW_ACTION` causes are actions that no compared log has: they are
+  new, or their outputs were already up to date in those builds, because Bazel
+  does not log an action that it had no reason to run. For the same reason a
+  `GENERATED_FILE` cause means that the action that wrote the file could not be
+  compared. It is no evidence of a non-deterministic action; only
+  `NOT_REPRODUCIBLE` is. A cause with `files` set is a folder that holds that many
+  changed source files. An external repository cause named
+  `external/<repository>/<path>` is one changed file in it. `inChange: true` marks
+  a file that the build's own change edited, and appears only when
+  `change.baselineAtBase` is true. Never read a cause without it as outside the
+  change. One miss can have several causes, so do not add counts across causes.
 - **Cache conclusions:** An improved AC lookup rate does not establish overall
   cache health; CAS rate is unavailable unless separately measured, and
   `CACHE_EVICTED` labels do not prove storage pressure. Keep sample size,
@@ -364,6 +382,7 @@ feature availability:
   - Use one when the result will be shared or revisited; the direct health tools answer a one-off question without leaving a record.
   - Every call needs a `request_key`. Reuse the same key and scope only to retry a timeout; a cooldown or concurrency refusal returns `errorCode` and `retryAfterSeconds`.
   - Quote `report.verdict` with its window, and report `missing` and `coverage` beside it. Reopen a record with `get_barn_owl_investigation`; recover an `id` with `list_barn_owl_investigations`. Load `references/infrastructure-tuning.md` for the tool table and record fields.
+- **Worker sizing:** Start a new compatible workload with one pool on large instances without ISCC routing. Tune existing size classes in place first. See Worker and Scheduler Tuning in `references/infrastructure-tuning.md` for the resource, concurrency and scaling checks before changing the layout.
 - **Cost (`get_cost_summary`):** Quote the returned window, `fetchedAt`, currency, coverage, and `data.context.allocationScope`. Efficiency fields are unweighted time-step averages over the namespace scope, not pool utilization or exact idle dollar costs.
 
 ## Errors, Availability, and Mutation Safety

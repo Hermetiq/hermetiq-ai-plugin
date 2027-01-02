@@ -51,6 +51,13 @@ Readings that are expected, not contradictions:
 - An impacted target whose row shows `cached: true` under `queryMode: query`:
   query mode ignores configuration and over-approximates, and the cache hit is
   Bazel confirming the target was unchanged in the configuration that built.
+- `snapshot.everyTargetChanged: true` means the whole snapshot reads as directly
+  changed. bazel-diff adds its seed files to every target's hash, so an edit to
+  one of them does this. `snapshot.changedSeedFiles` names the ones that CI
+  recorded, and is empty when CI recorded none. The counts are then the size of the
+  snapshot and `directChanges` is empty: say that the snapshots cannot tell which
+  files changed or what the change reaches, and compare `snapshot.baseCommit` with
+  `headCommit` for the files. Never report the counts as the change's reach.
 - `moduleGraphChanged: true` can widen the true set beyond the hash-based one.
   With `impactSource: server`, the listed set is an under-approximation; with
   `impactSource: ci`, the CI result remains authoritative because its live Bazel
@@ -238,12 +245,13 @@ targets or project history.
 ```
 
 **Upload**, after the build, with the credential helper's token. Run
-`tools/hermetiq-credential-helper get` and read
-`headers["x-hermetiq-m2m-access-token"][0]` from its JSON; send it as the
-`x-hermetiq-m2m-access-token` request header, passed to the HTTP client through
-stdin (`curl -H @-`), never argv. In CI the helper reads the client ID and
-secret from `HERMETIQ_M2M_CLIENT_ID` and `HERMETIQ_M2M_CLIENT_SECRET`. The M2M client needs `write:bep`, which
-builder and admin clients carry. Paths are relative to the deployment's
+`tools/hermetiq-credential-helper get </dev/null` and send the one header its JSON returns
+under `headers`, name and value: `x-hermetiq-m2m-access-token` for a client ID
+and secret, or `x-hermetiq-api-key` for an API key. Pass it to the HTTP client
+through stdin (`curl -H @-`), never argv. In CI the helper reads
+`HERMETIQ_API_KEY`, or `HERMETIQ_M2M_CLIENT_ID` and
+`HERMETIQ_M2M_CLIENT_SECRET`. The credential needs `write:bep`, which every
+builder and admin credential carries. Paths are relative to the deployment's
 Hermetiq REST API origin; 60-second timeout per request; best effort, never
 failing the job.
 
