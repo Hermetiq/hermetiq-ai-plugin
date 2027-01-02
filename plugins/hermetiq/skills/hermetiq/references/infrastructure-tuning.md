@@ -309,6 +309,36 @@ unknown without a discard counter or timestamp.
 
 ## Worker and Scheduler Tuning
 
+**For a new deployment**, start with one pool on large instances without ISCC
+routing for each compatible platform and instance name prefix. Preserve isolation
+requirements. Size the runner for the heaviest supported action. Fixed slots per
+pod still allow KEDA to vary the number of pods.
+
+**For an existing split**, tune each class first. Check the effective worker
+and scaling configuration against representative busy periods and bursts.
+Change one setting at a time.
+
+- Size `spec.worker.resources.requests` for transfers and caches and
+  `spec.runner.resources.requests` for concurrent actions. Check both
+  containers' limits, throttling, memory pressure and out-of-memory kills.
+- Test more `spec.config.generated.concurrency` only when work waits with
+  slots full and CPU and memory headroom. Check whether actions slow down.
+- Verify the effective KEDA query and target. For the operator's generated
+  queued-plus-executing signal, `spec.autoscaling.prometheus.threshold`
+  defaults to concurrency. Hold it fixed to isolate a concurrency test.
+  A lower target asks for more pods at the same demand. Check desired versus
+  ready replicas for startup delays before recommending it.
+
+**Consider ISCC** if recurring heavy actions force low concurrency for lighter
+ones. ISCC uses execution history and ignores live load. Look for simultaneous
+queueing in one class and compatible spare capacity in another. Separate peaks
+or fleet averages cannot establish that overlap. Account for retries and
+background learning, which can consume slots and inflate reported queue waits.
+Compare layouts at similar resources on the same workload, including throughput,
+pod utilization, queue waits, build duration and failures. A replay estimates
+that workload's behavior only. Validate on representative builds before claiming
+time or cost savings. Never force a production worker rollout for a trial.
+
 ### Worker Concurrency, File Cache, and Input Population
 
 Read the **evaluated worker entrypoint and its imports** before describing effective
@@ -332,8 +362,9 @@ unavailable, report the cache settings as unknown, not disabled. Keep these laye
   `maximumCacheFileCount` / `maximumCacheSizeBytes` instead bound the materialized input
   file cache; neither configures the decoded CDC chunk cache.
 
-- **Concurrency (`concurrency`):** Parallel actions per worker (`vCPU count - 1`
-  is a typical starting point for CPU-bound work). In `get_worker_fleet_health`,
+- **Concurrency (`concurrency`):** Parallel actions per worker. Estimate slots
+  from runner CPU divided by cores used per running action, leaving memory
+  headroom for concurrent peaks. In `get_worker_fleet_health`,
   `cpu_user_p90` and `cpu_system_p90` are per-action CPU seconds, **not**
   utilization percentages, and `rss_p90` is single-action peak RSS (capped at
   4 GiB), not container memory. Check `list_buildbarn_events` for out-of-memory
